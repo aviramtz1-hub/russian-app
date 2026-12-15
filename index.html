@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>רוסית בקו</title>
+<meta name="claude:search" content="A phone-first daily Russian listening and speaking trainer in Hebrew. Each 3 to 5 minute session plays Russian words and short phrases aloud, asks what they mean, lets you repeat them into the mic and scores you, and brings hard words back with spaced repetition. Progress is drawn as a metro line whose stations are topics, with streak and points; each station ends with a short two-voice dialogue and a comprehension question, and long sentences can be built up word by word from the end. Like a tiny Duolingo-style audio flashcard app.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, warm and playful, a 4 minute habit
+   IDEA a city metro line: each topic is a station, the train moves as you learn
+   PICTURE the vertical red line with stations and the train on home; a big round play button in a session
+   COLOUR calm light only: white ground, calm blue line and top band, navy ink, soft yellow for play and points; no red, no dark mode
+   TYPE Rubik 800 for numbers and titles, Rubik for text (Hebrew + Cyrillic)
+   LAYOUT one column app max 560px: red top band with streak and start, line below, ask box, word bank; session is one full card */
+:root{color-scheme:light;--bg:#ffffff;--ink:#14213d;--mut:#5d6a85;--red:#2f6fde;--red2:#1f56b8;--blue:#14213d;--yel:#ffd45c;--line:#e3e9f3;--card:#f2f6fc;--ok:#178a55;--bad:#b07a00;--soft:#fff4d6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto}
+.top{background:var(--red);color:#fff;padding:22px max(16px,env(safe-area-inset-left,0px)) 26px}
+.top h1{font-size:34px;line-height:1.05;margin:0 0 4px;font-weight:800;letter-spacing:-.02em}
+.top p{margin:0;opacity:.9}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.stat{background:rgb(255 255 255/.14);border-radius:16px;padding:10px 12px}
+.stat b{display:block;font-size:28px;font-weight:800;line-height:1.1}
+.stat span{font-size:13px;opacity:.9}
+.go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:60px;border-radius:999px;background:var(--yel);color:#2a1d00;font-size:20px;font-weight:700;box-shadow:0 4px 0 #c99412}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #c99412}
+.goal{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
+.goal i{flex:1;height:8px;border-radius:9px;background:rgb(255 255 255/.25);overflow:hidden}
+.goal i u{display:block;height:100%;background:var(--yel);text-decoration:none}
+.sec{padding:22px 16px 6px}
+.sec h2{font-size:20px;margin:0 0 12px;font-weight:700}
+.metro{position:relative;padding-right:4px}
+.st{position:relative;display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:66px;width:100%;text-align:right;padding:6px 0}
+.st::before{content:"";position:absolute;right:17px;top:0;bottom:0;width:10px;background:var(--red)}
+.st:first-child::before{top:50%}.st:last-child::before{bottom:50%}
+.st.lock::before{background:var(--line)}
+.dot{position:relative;z-index:1;width:44px;height:44px;border-radius:50%;background:var(--bg);border:6px solid var(--red);display:grid;place-items:center;font-weight:800;font-size:14px}
+.st.lock .dot{border-color:var(--line);color:var(--mut)}
+.st.done .dot{background:var(--red);color:#fff}
+.st.cur .dot{background:var(--yel);border-color:var(--red);color:#2a1d00;box-shadow:0 0 0 5px color-mix(in srgb,var(--yel) 35%,transparent)}
+.st .nm{font-weight:700}.st small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+.st .pc{font-size:14px;color:var(--mut);white-space:nowrap}
+.bar{height:6px;border-radius:9px;background:var(--line);margin-top:5px;overflow:hidden;max-width:180px}.bar u{display:block;height:100%;background:var(--red);text-decoration:none}
+.ask{background:var(--card);border-radius:20px;padding:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row input{flex:1 1 180px;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--bg);padding:0 14px;font-size:16px}
+.btn{min-height:48px;padding:0 18px;border-radius:14px;background:var(--red);color:#fff;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn.y{background:var(--yel);color:#2a1d00}
+.res{margin-top:12px;display:grid;gap:8px}
+.wd{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--bg);border-radius:14px;padding:8px 10px}
+.wd .he{font-weight:700}.wd .tr{color:var(--mut);font-size:15px}.tr b,.big-tr b{color:var(--red2)}
+.play{width:44px;height:44px;border-radius:50%;background:var(--yel);display:grid;place-items:center}
+.play svg{width:20px;height:20px;fill:#2a1d00}
+.ru{direction:ltr;unicode-bidi:isolate;font-size:14px;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+details.bank summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.set{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chip{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);font-size:15px}
+.chip.on{border-color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent);font-weight:700}
+footer{padding:20px 16px 40px;color:var(--mut);font-size:13px}
+/* session */
+#ses{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:5}
+#ses.on{display:flex}
+.sh{display:flex;align-items:center;gap:12px;padding:14px 16px}
+.x{width:44px;height:44px;border-radius:50%;font-size:22px;color:var(--mut)}
+.prog{flex:1;height:12px;border-radius:9px;background:var(--line);overflow:hidden}.prog u{display:block;height:100%;background:var(--red);text-decoration:none;transition:width .3s}
+.xp{font-weight:800;color:var(--red2);white-space:nowrap}
+.cardw{flex:1;overflow:auto;padding:4px 16px 16px;display:flex;flex-direction:column}
+.cardw>*,.bigplay{flex:none}
+.kind{font-size:15px;color:var(--mut);margin:6px 0 2px;text-align:center}
+.q{font-size:26px;font-weight:800;text-align:center;margin:4px 0 14px;line-height:1.15;text-wrap:balance}
+.bigplay{width:132px;height:132px;border-radius:50%;background:var(--yel);margin:8px auto 6px;display:grid;place-items:center;box-shadow:0 6px 0 #c99412,0 0 0 10px color-mix(in srgb,var(--yel) 22%,transparent)}
+.bigplay svg{width:52px;height:52px;fill:#2a1d00}
+.bigplay.sp{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 6px 0 #c99412,0 0 0 20px color-mix(in srgb,var(--yel) 10%,transparent)}}
+@media(prefers-reduced-motion:reduce){.bigplay.sp,.mic.rec{animation:none}.prog u{transition:none}}
+.tools{display:flex;justify-content:center;gap:10px;margin:10px 0}
+.big-tr{font-size:28px;font-weight:500;text-align:center;margin:8px 0 0}
+.mean{font-size:20px;text-align:center;font-weight:700;margin:4px 0}
+.opts{display:grid;gap:10px;margin-top:12px}
+.opt{min-height:56px;border-radius:16px;border:2px solid var(--line);font-size:18px;text-align:center;padding:8px 12px;box-shadow:0 3px 0 var(--line)}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.opt.no{border-color:#e9cf8a;background:var(--soft)}
+.mic{display:flex;align-items:center;justify-content:center;gap:12px;min-height:84px;border-radius:24px;background:var(--red);color:#fff;font-size:22px;font-weight:700;padding:0 20px;margin:0 0 10px;width:100%;box-shadow:0 5px 0 #1f56b8}
+.mic:active{transform:translateY(3px);box-shadow:0 2px 0 #1f56b8}
+.mic.rec{background:#14213d;color:#fff;box-shadow:0 5px 0 #000;animation:pulse2 1.2s ease-in-out infinite}
+@keyframes pulse2{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--red) 18%,transparent)}}
+.live{min-height:28px;font-size:18px;direction:ltr;unicode-bidi:isolate}
+.stopx{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--card);font-size:20px;margin-inline-start:8px}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px}
+.tog input{width:22px;height:22px;accent-color:var(--red)}
+body.notr .big-tr,body.notr .tr{display:none}body.noru .ru{display:none}
+.mic svg{width:36px;height:36px;fill:currentColor}
+.fb{margin-top:12px;border-radius:16px;padding:12px 14px;background:var(--card);text-align:center}
+.fb b{font-size:20px}.fb.good b{color:var(--ok)}.fb.mid b{color:#b07a00}.fb.low b{color:var(--mut)}
+.self{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.foot{padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));border-top:2px solid var(--line)}
+.foot .go{box-shadow:0 4px 0 #c99412}
+.foot .go[disabled]{opacity:.4;pointer-events:none}
+.done{text-align:center;padding-top:20px}
+.done .n{font-size:64px;font-weight:800;color:var(--red2);line-height:1}
+.train{font-size:0;margin:10px auto;width:160px}
+.dl{display:grid;gap:8px;margin:10px 0}
+.ln{display:grid;gap:2px;max-width:85%;padding:10px 14px;border-radius:18px;text-align:right;background:var(--card)}
+.ln.a{justify-self:start;border-bottom-right-radius:4px}
+.ln.b{justify-self:end;background:#e4edfb;border-bottom-left-radius:4px}
+.ln .tr{font-size:17px;color:var(--ink)}
+.ln .lhe{display:none;font-size:14px;color:var(--mut)}
+.dl.show .lhe{display:block}
+.chn:empty{display:none}
+.wave.wait path{stroke:var(--line)}
+.cnt{flex-basis:100%;margin:-4px 0 0;text-align:center;font-size:14px;color:var(--mut)}
+.self.small{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:0}.self.small .opt{min-height:44px;font-size:15px;box-shadow:none}
+.foot.micfirst #next{min-height:44px;background:transparent;box-shadow:none;font-size:16px;font-weight:500;color:var(--mut);text-decoration:underline}
+.foot.nextfirst .mic{min-height:52px;font-size:17px;background:var(--card);color:var(--red2);box-shadow:none}.foot.nextfirst .mic svg{width:24px;height:24px}
+#fab{position:fixed;right:0;top:46%;z-index:7;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--red);color:#fff;border-radius:16px 0 0 16px;padding:10px 8px 8px 10px;font-size:22px;box-shadow:0 4px 14px rgb(20 33 61/.25)}
+#fab span{font-size:12px;font-weight:700}
+#trp{position:fixed;inset:0;z-index:9;background:rgb(20 33 61/.35);display:none;align-items:flex-end;justify-content:center}
+#trp.on{display:flex}
+.trbtn{display:grid;gap:4px;width:100%;text-align:right;min-height:64px}.trbtn b{font-size:18px}
+#trDir .chip{flex:1 1 200px}
+#trp .tr{display:inline!important}
+.trres{background:var(--card);border-radius:18px;padding:14px;text-align:center;display:grid;gap:4px}
+.trx{font-size:30px;font-weight:500;margin:4px 0;color:var(--ink)}.trx b{color:var(--red2)}
+.trres .tools{flex-wrap:wrap;align-items:center}
+.bigmic{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:20px;background:var(--red);color:#fff;font-size:19px;font-weight:700;margin:10px 0 8px;box-shadow:0 4px 0 #1f56b8}
+.bigmic.rec{background:#14213d;box-shadow:0 4px 0 #000}
+.bigmic svg{width:28px;height:28px;fill:currentColor}
+#sheet{position:fixed;inset:0;z-index:8;background:rgb(20 33 61/.35);display:none;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+.sbox{background:var(--bg);width:min(100%,560px);max-height:88vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+.sbox h3{font-size:22px;margin:0 0 4px}
+.sbox .row{margin:12px 0}
+.onb{text-align:center;padding:10px 6px}.onb .big{font-size:52px;line-height:1.1;margin:6px 0}.onb p{font-size:17px}
+.dots{display:flex;justify-content:center;gap:6px;margin:8px 0 14px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--red)}
+details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:center;color:var(--mut);font-weight:500;padding-right:4px}
+.fcard{position:relative;margin:70px 4px 4px;border:2px solid var(--line);border-radius:28px;padding:78px 16px 20px;box-shadow:0 6px 0 var(--line);background:var(--bg)}
+.fcard .bigplay{position:absolute;top:-56px;left:0;right:0;width:112px;height:112px;margin:0 auto}
+.fcard .big-tr{font-size:clamp(30px,9vw,40px);margin:0}.fcard .mean{font-size:22px}.fcard .ru{font-size:16px}
+#win{position:absolute;top:84px;left:12px;right:12px;z-index:6;display:none;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:#e8f6ee;border:2px solid #9fd9b9;border-radius:20px;padding:12px 14px;box-shadow:0 8px 24px rgb(20 33 61/.15)}
+#win.on{display:grid;animation:winIn .35s cubic-bezier(.2,1.4,.4,1)}
+#win b{font-size:22px;color:var(--ok)}#win span{font-size:15px;color:var(--mut)}
+.wcheck{width:52px;height:52px;border-radius:50%;background:var(--ok);color:#fff;font-size:30px;font-weight:800;display:grid;place-items:center}
+#win.on .wcheck{animation:pop .5s .1s cubic-bezier(.2,1.6,.4,1) both}
+.wbar{display:block;height:5px;border-radius:9px;background:#cdebd9;margin-top:6px;overflow:hidden}.wbar u{display:block;height:100%;background:var(--ok);text-decoration:none;animation:wfill linear forwards}
+@keyframes winIn{from{transform:translateY(-14px);opacity:0}}
+@keyframes pop{from{transform:scale(.3)}}
+@keyframes wfill{from{width:0}to{width:100%}}
+@media(prefers-reduced-motion:reduce){#win.on,#win.on .wcheck{animation:none}.wbar u{animation:none;width:100%}}
+#ses{position:fixed}
+.heardhe{color:var(--red2);font-weight:700}
+.chrome{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;background:var(--soft);padding:12px 16px;font-size:15px}
+.chrome[hidden]{display:none}
+.note .cr,#toast .cr{font-weight:700;text-decoration:underline;color:inherit;padding:6px 2px;min-height:44px}
+#toast .lnk{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgb(255 255 255/.12);font-size:14px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.chrome .btn{display:inline-flex;align-items:center;text-decoration:none}
+.wave{position:relative;height:48px;overflow:hidden;margin:2px 0 6px;direction:ltr}
+.wave svg{position:absolute;left:0;top:0;width:200%;height:100%}
+.wave g{transform-box:fill-box;transform-origin:center;transform:scaleY(.04);transition:transform .25s ease-out}
+.wave path{fill:none;stroke:var(--red);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.wave.hot g{transform:scaleY(1)}
+.wave.hot svg{animation:wscroll .9s linear infinite}
+@keyframes wscroll{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.wave.hot svg{animation:none}}
+#toast{position:fixed;left:12px;right:12px;bottom:96px;z-index:9;max-width:520px;margin:0 auto;background:#14213d;color:#fff;border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.5;display:none;box-shadow:0 8px 24px rgb(20 33 61/.25)}
+#toast.on{display:block}#toast a{color:#ffd45c}#toast .chip{color:#fff;border-color:rgb(255 255 255/.4)}
+.mrow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.2em;gap:10px;align-items:center;min-height:34px}
+.mrow i{height:10px;border-radius:9px;background:var(--line);overflow:hidden}.mrow i u{display:block;height:100%;background:var(--red);text-decoration:none}
+.mrow b{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mh{font-weight:700;margin:16px 0 6px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;font-size:13px;color:var(--mut)}
+.week span{display:block;height:28px;border-radius:8px;background:var(--line);margin-bottom:3px}.week span.on{background:var(--red)}
+.wd.weak{background:var(--soft)}
+.hist{font-size:13px;color:var(--mut);white-space:nowrap;direction:ltr}
+</style>
+</head>
+<body>
+<div class="wrap" id="home">
+  <div class="chrome" id="chromeBar" hidden><span>🎙 כאן ההקלטה לא זמינה. בכרום הכל עובד: הקלטה, השמעה ושמירה.</span><button class="btn y" data-copylink>איך פותחים בכרום</button></div>
+  <header class="top">
+    <h1>רוסית בקו</h1>
+    <p>4 דקות ביום. שומעים, מבינים, אומרים.</p>
+    <div class="stats">
+      <div class="stat"><b id="sStreak">0</b><span>ימים ברצף</span></div>
+      <div class="stat"><b id="sXp">0</b><span>נקודות</span></div>
+      <div class="stat"><b id="sKnown">0</b><span>מילים שלמדת</span></div>
+    </div>
+    <button class="go" id="start"><svg width="22" height="22" viewBox="0 0 24 24" fill="#2a1d00"><path d="M7 4v16l13-8z"/></svg><span id="startTxt">התחל את הנסיעה של היום</span></button>
+    <div class="goal"><span id="goalTxt">יעד יומי</span><i><u id="goalBar" style="width:0"></u></i></div>
+  </header>
+
+  <section class="sec">
+    <h2>הקו שלך</h2>
+    <div class="metro" id="metro"></div>
+  </section>
+
+  <section class="sec">
+    <h2>איפה אני עומד</h2>
+    <div class="ask" id="me"></div>
+  </section>
+
+  <section class="sec">
+    <h2>מתרגם ומילון</h2>
+    <button class="ask trbtn" id="openTr"><b>🔤 איך אומרים? מה זה אומר?</b><span class="note" style="margin:0">עברית ↔ רוסית. כל מילה שתוסיף נכנסת לשיעורים. <span id="dictN"></span></span></button>
+  </section>
+
+  <section class="sec">
+    <details class="bank"><summary>כל המילים בקו (<span id="bankN">0</span>)</summary><div class="res" id="bank"></div></details>
+  </section>
+
+  <section class="sec">
+    <details class="bank" id="setD"><summary>⚙ הגדרות: מהירות, קול, תעתיק ומיקרופון</summary>
+    <label class="tog"><input type="checkbox" id="optWarm" checked> להכין את המיקרופון כבר בתחילת השיעור (ההקלטה מתחילה מיד)</label>
+    <label class="tog" hidden><input type="checkbox" id="optSelfRec" checked> להקליט אותי ולהשמיע לי את ההקלטה (אם הזיהוי מפסיק לעבוד, כבה את זה)</label>
+    <label class="tog"><input type="checkbox" id="optTr" checked> להציג תעתיק בעברית (ההברה המוטעמת מודגשת)</label>
+    <label class="tog"><input type="checkbox" id="optRu" checked> להציג את המילה גם באותיות רוסיות</label>
+    <div class="note" style="margin:0">מהירות</div>
+    <div class="set" id="rates"></div>
+    <div class="note">קול</div>
+    <div class="set" id="voices"></div>
+    <p class="note" id="voiceNote"></p>
+    <button class="btn ghost" id="replayOnb" style="margin-top:10px">❔ איך זה עובד (הסבר קצר)</button>
+    <p class="mh">העברת התקדמות</p>
+    <p class="note" style="margin:0">כדי להמשיך מאותה נקודה באפליקציה השנייה: "העתק התקדמות" כאן, ובשנייה "הדבק התקדמות".</p>
+    <div class="row" style="margin-top:8px"><button class="btn" id="expP">📋 העתק התקדמות</button><button class="btn ghost" id="impP">📥 הדבק התקדמות</button></div>
+    </details>
+  </section>
+  <footer id="foot">ההתקדמות נשמרת אוטומטית. האפליקציה זוכרת כל תשובה שלך (מה נכון, מה עוד לא, ובאיזה תרגיל) כדי להתאים את התרגול. ההקלטה עצמה והטקסט שזוהה לא נשמרים, רק הציון.</footer>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<button id="fab" aria-label="מתרגם">🔤<span>מתרגם</span></button>
+<div id="trp" role="dialog" aria-modal="true" aria-label="מתרגם"><div class="sbox">
+  <div class="row" style="justify-content:space-between;align-items:center;margin:0 0 8px"><h3 style="margin:0">מתרגם ומילון</h3><button class="chip" id="trX">סגור ✕</button></div>
+  <div class="set" id="trDir"><button class="chip" data-dir="he2ru">עברית ← רוסית: איך אומרים?</button><button class="chip" data-dir="ru2he">רוסית ← עברית: מה זה אומר?</button></div>
+  <button class="bigmic" type="button" id="askMic" hidden></button>
+  <form class="row" id="askF">
+        <input id="askI" placeholder="כתוב בעברית, למשל: אני רעב" autocomplete="off" enterkeyhint="search">
+
+        <button class="btn" type="submit">חפש</button>
+      </form>
+      <div class="res" id="askR"></div>
+      <p class="note" id="askNote"></p>
+    
+  <p class="mh">המילון שלי</p><div class="res" id="myDict"></div>
+</div></div>
+<div id="sheet" role="dialog" aria-modal="true"><div class="sbox" id="sbox"></div></div>
+<div id="ses" role="dialog" aria-label="תרגול">
+  <div class="sh" style="flex-wrap:wrap"><button class="x" id="quit" aria-label="יציאה">✕</button><div class="prog"><u id="pbar" style="width:0"></u></div><span class="xp" id="pxp" dir="ltr">+0</span><p class="cnt" id="cnt"></p></div>
+  <div id="win" role="status" aria-live="polite"></div><div class="cardw" id="card"></div>
+  <div class="foot"><div id="footMic"></div><button class="go" id="next" disabled>המשך</button></div>
+</div>
+
+<script>
+{
+/* SOLO: running on its own (GitHub Pages / home-screen app), not inside Claude */
+const SOLO=!(window.claude&&window.claude.use);
+const U=[
+ {n:"נימוס ושלום",d:"היי, תודה, בבקשה",w:[
+  ["да","[דָה]","כן"],["нет","[נְיֶט]","לא"],["привет","פְּרִי-[וְויֶט]","היי / שלום"],["пока","פָּה-[קָה]","ביי"],["спасибо","סְפָּה-[סִי]-בָּה","תודה"],["пожалуйста","פָּה-[זָ'ה]-לוּס-טָה","בבקשה"],["хорошо","חָה-רָה-[שׁוֹ]","טוב / בסדר"],["извини","אִיז-וִוי-[נִי]","סליחה"],["Как дела?","קָק דְיֶה-[לָה]","מה נשמע?"],["Меня зовут…","מְיֶה-[נְיָה] זָה-[ווּט]","קוראים לי…"]]},
+ {n:"אני, אתה, מה?",d:"מי, מה, איפה",w:[
+  ["я","[יָה]","אני"],["ты","[טִי]","אתה / את"],["мы","[מִי]","אנחנו"],["он","[אוֹן]","הוא"],["она","אָה-[נָה]","היא"],["это","[אֶה]-טָה","זה"],["где?","[גְדְיֶה]","איפה?"],["что?","[שְׁטוֹ]","מה?"],["кто?","[קְטוֹ]","מי?"],["Кто это?","[קְטוֹ] [אֶה]-טָה","מי זה?"],["Это мой друг.","[אֶה]-טָה [מוֹי] [דְרוּק]","זה חבר שלי."],["Я не понимаю.","יָה נְיֶה פָּה-נִי-[מָה]-יוּ","אני לא מבין."],["Где ты?","[גְדְיֶה] טִי","איפה אתה?"]]},
+ {n:"אוכל ושתייה",d:"מים, קפה, טעים",w:[
+  ["вода","וָה-[דָה]","מים"],["кофе","[קוֹ]-פֶה","קפה"],["чай","[צְ'אי]","תה"],["хлеб","[חְלְיֶפּ]","לחם"],["есть","[יֶסְט']","לאכול"],["пить","[פִּיט']","לשתות"],["вкусно","[פְקוּס]-נָה","טעים"],["ещё","יִי-[שְׁ'וֹ]","עוד"],["Я хочу кофе.","יָה חָה-[צ'וּ] [קוֹ]-פֶה","אני רוצה קפה."],["Очень вкусно!","[אוֹ]-צ'ֶן' [פְקוּס]-נָה","טעים מאוד!"],["Можно воду?","[מוֹז']-נָה [ווֹ]-דוּ","אפשר מים?"],["Приятного аппетита!","פְּרִי-[יַאט]-נָה-וָה אָה-פְּיֶה-[טִי]-טָה","בתיאבון!"]]},
+ {n:"מספרים",d:"אחת עד עשר, כמה?",w:[
+  ["один","אָה-[דִין]","אחת"],["два","[דְוָוה]","שתיים"],["три","[טְרִי]","שלוש"],["четыре","צְ'יֶה-[טִי]-רְיֶה","ארבע"],["пять","[פְּיָאט']","חמש"],["шесть","[שֶׁסְט']","שש"],["семь","[סְיֶם']","שבע"],["восемь","[ווֹ]-סְיֶם'","שמונה"],["девять","[דְיֶה]-וְויַט'","תשע"],["десять","[דְיֶה]-סְיַט'","עשר"],["Сколько стоит?","[סְקוֹל']-קָה [סְטוֹ]-אִיט","כמה זה עולה?"]]},
+ {n:"משפחה וחברים",d:"אמא, אח, חבר",w:[
+  ["мама","[מָה]-מָה","אמא"],["папа","[פָּה]-פָּה","אבא"],["брат","[בְּרָאט]","אח"],["сестра","סְיֶס-[טְרָה]","אחות"],["сын","[סִין]","בן"],["дочь","[דוֹצ']","בת"],["друг","[דְרוּק]","חבר"],["семья","סְיֶם-[יָה]","משפחה"],["У меня есть брат.","וּ מְיֶה-[נְיָה] [יֶסְט'] [בְּרָאט]","יש לי אח."],["Это моя мама.","[אֶה]-טָה מָה-[יָה] [מָה]-מָה","זאת אמא שלי."]]},
+ {n:"בדרך",d:"פה, שם, יאללה",w:[
+  ["дом","[דוֹם]","בית"],["магазин","מָה-גָה-[זִין]","חנות"],["здесь","[זְדְיֶס']","פה"],["там","[טָאם]","שם"],["сейчас","סְיֶה-[צָ'אס]","עכשיו"],["потом","פָּה-[טוֹם]","אחר כך"],["Давай!","דָה-[וָואי]","יאללה! / קדימה!"],["Пойдём!","פָּה-[יְדְיוֹם]","בוא נלך!"],["Я иду домой.","יָה אִי-[דוּ] דָה-[מוֹי]","אני הולך הביתה."],["Где магазин?","[גְדְיֶה] מָה-גָה-[זִין]","איפה החנות?"]]},
+ {n:"איך אני מרגיש",d:"עייף, שמח, אוהב",w:[
+  ["плохо","[פְּלוֹ]-חָה","רע / לא טוב"],["устал","וּס-[טָאל]","עייף"],["рад","[רָאט]","שמח"],["люблю","לְיוּ-[בְּלְיוּ]","אוהב"],["Мне нравится.","[מְנְיֶה] [נְרָה]-וִי-צָה","זה מוצא חן בעיניי."],["Я устал.","יָה וּס-[טָאל]","אני עייף."],["Всё нормально.","[פְסְיוֹ] נָאר-[מָאל']-נָה","הכל בסדר."],["Не волнуйся.","נְיֶה וָאל-[נוּי]-סְיָה","אל תדאג."]]},
+ {n:"שיחה קטנה",d:"לאט יותר, תחזור",w:[
+  ["Понимаешь?","פָּה-נִי-[מָה]-יֶשׁ","מבין?"],["Говори медленнее, пожалуйста.","גָה-וָה-[רִי] [מְיֶד]-לְיֶן-נְיֶה, פָּה-[זָ'ה]-לוּס-טָה","תדבר לאט יותר, בבקשה."],["Повтори, пожалуйста.","פָּף-טָה-[רִי], פָּה-[זָ'ה]-לוּס-טָה","תחזור על זה, בבקשה."],["Я немного говорю по-русски.","יָה נְיֶם-[נוֹ]-גָה גָה-וָה-[רְיוּ] פָּה-[רוּס]-קִי","אני מדבר קצת רוסית."],["Что ты сказал?","[שְׁטוֹ] טִי סְקָה-[זָאל]","מה אמרת?"],["Ладно, договорились.","[לָאד]-נָה, דָה-גָה-וָה-[רִי]-לִיס'","טוב, סגרנו."]]}
+];
+const D=[
+ {q:"מה שלומו של אבי?",a:["טוב","עייף","רע"],l:[["Привет! Как дела?","פְּרִי-[וְויֶט]! קָק דְיֶה-[לָה]","היי! מה נשמע?"],["Привет! Хорошо, спасибо. А у тебя?","פְּרִי-[וְויֶט]! חָה-רָה-[שׁוֹ], סְפָּה-[סִי]-בָּה. אָה וּ טְיֶה-[בְּיָה]","היי! טוב, תודה. ואצלך?"],["Тоже хорошо. Меня зовут Аня.","[טוֹ]-זֶ'ה חָה-רָה-[שׁוֹ]. מְיֶה-[נְיָה] זָה-[ווּט] [אָה]-נְיָה","גם טוב. קוראים לי אניה."],["Очень приятно! Я Ави.","[אוֹ]-צ'ֶן' פְּרִי-[יַאט]-נָה! יָה [אָה]-וִוי","נעים מאוד! אני אבי."]]},
+ {q:"מי זה דימה?",a:["חבר","אח","אבא"],l:[["Кто это?","[קְטוֹ] [אֶה]-טָה","מי זה?"],["Это мой друг. Его зовут Дима.","[אֶה]-טָה [מוֹי] [דְרוּק]. יֶה-[ווֹ] זָה-[ווּט] [דִי]-מָה","זה חבר שלי. קוראים לו דימה."],["А где он?","אָה [גְדְיֶה] [אוֹן]","ואיפה הוא?"],["Вон там!","[ווֹן] [טָאם]","הנה שם!"]]},
+ {q:"מה הלקוח הזמין?",a:["קפה ומים","תה ולחם","רק תה"],l:[["Привет! Что ты хочешь?","פְּרִי-[וְויֶט]! [שְׁטוֹ] טִי [חוֹ]-צ'ֶשׁ","היי! מה תרצה?"],["Кофе, пожалуйста. И воду.","[קוֹ]-פֶה, פָּה-[זָ'ה]-לוּס-טָה. אִי [ווֹ]-דוּ","קפה, בבקשה. וגם מים."],["Что-то ещё?","[שְׁטוֹ]-טָה יִי-[שְׁ'וֹ]","עוד משהו?"],["Нет, спасибо.","[נְיֶט], סְפָּה-[סִי]-בָּה","לא, תודה."]]},
+ {q:"כמה עולה התה?",a:["חמש","שבע","עשר"],l:[["Сколько стоит кофе?","[סְקוֹל']-קָה [סְטוֹ]-אִיט [קוֹ]-פֶה","כמה עולה קפה?"],["Семь.","[סְיֶם']","שבע."],["А чай?","אָה [צְ'אי]","ותה?"],["Пять.","[פְּיָאט']","חמש."]]},
+ {q:"יש לו אחות?",a:["לא, רק אח","כן, אחות אחת","יש לו שתי אחיות"],l:[["Кто это?","[קְטוֹ] [אֶה]-טָה","מי זה?"],["Это моя мама, а это мой брат.","[אֶה]-טָה מָה-[יָה] [מָה]-מָה, אָה [אֶה]-טָה [מוֹי] [בְּרָאט]","זאת אמא שלי, וזה אח שלי."],["У тебя есть сестра?","וּ טְיֶה-[בְּיָה] [יֶסְט'] סְיֶס-[טְרָה]","יש לך אחות?"],["Нет, только брат.","[נְיֶט], [טוֹל']-קָה [בְּרָאט]","לא, רק אח."]]},
+ {q:"איפה הוא עכשיו?",a:["בחנות","בבית","בבית קפה"],l:[["Где ты?","[גְדְיֶה] טִי","איפה אתה?"],["Я здесь, в магазине.","יָה [זְדְיֶס'], וְ מָה-גָה-[זִי]-נְיֶה","אני פה, בחנות."],["Давай, пойдём домой!","דָה-[וָואי], פָּה-[יְדְיוֹם] דָה-[מוֹי]","יאללה, בוא נלך הביתה!"],["Хорошо, иду!","חָה-רָה-[שׁוֹ], אִי-[דוּ]","טוב, אני בא!"]]},
+ {q:"איך הוא מרגיש?",a:["עייף","שמח","רעב"],l:[["Как дела?","קָק דְיֶה-[לָה]","מה נשמע?"],["Плохо. Я устал.","[פְּלוֹ]-חָה. יָה וּס-[טָאל]","לא טוב. אני עייף."],["Не волнуйся. Давай кофе?","נְיֶה וָאל-[נוּי]-סְיָה. דָה-[וָואי] [קוֹ]-פֶה","אל תדאג. בוא נשתה קפה?"],["Да, отлично!","[דָה], אָט-[לִיץ']-נָה","כן, מצוין!"]]},
+ {q:"מה הוא ביקש?",a:["שידברו לאט","שידברו חזק","ללכת הביתה"],l:[["Ты говоришь по-русски?","טִי גָה-וָה-[רִישׁ] פָּה-[רוּס]-קִי","אתה מדבר רוסית?"],["Немного. Говори медленнее, пожалуйста.","נְיֶם-[נוֹ]-גָה. גָה-וָה-[רִי] [מְיֶד]-לְיֶן-נְיֶה, פָּה-[זָ'ה]-לוּס-טָה","קצת. תדבר לאט יותר, בבקשה."],["Ладно. Ты понимаешь?","[לָאד]-נָה. טִי פָּה-נִי-[מָה]-יֶשׁ","בסדר. אתה מבין?"],["Да, понимаю!","[דָה], פָּה-נִי-[מָה]-יוּ","כן, אני מבין!"]]}
+];
+const INT=[0,1,2,4,7,14,30],GOAL=10,KEY="ruline.v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const trH=s=>esc(s).replace(/\[([^\]]*)\]/g,"<b>$1</b>");
+const today=()=>{const d=new Date();return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const PLAY='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
+const MIC='<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>';
+
+let S={items:{},xp:0,streak:0,lastDay:0,todayN:0,todayD:0,custom:[],rate:0.85,voice:"auto",showTr:true,showRu:true,freeDay:-99,dlg:{},dlgR:{},types:{},sess:[],updated:0};
+try{const l=JSON.parse(localStorage.getItem(KEY)||"null");if(l)S=Object.assign(S,l)}catch(e){}
+if(!S.vpick)S.voice="auto";
+
+function units(){const a=U.map(u=>({n:u.n,d:u.d,w:u.w.map(x=>({ru:x[0],tr:x[1],he:x[2]}))}));if(S.custom.length)a.push({n:"המילים שלי",d:"מה ששאלת",w:S.custom,mine:1});return a}
+function all(){return units().flatMap((u,i)=>u.w.map(w=>Object.assign({u:i},w)))}
+function uStat(u){const n=u.w.length;let seen=0,m=0,k=0;u.w.forEach(w=>{const s=S.items[w.ru];if(s){seen++;if(s.b>=1)k++;if(s.b>=2)m++}});return{n,seen,k,m,done:seen==n&&m>=Math.ceil(n*.8)}}
+function unlocked(){const us=units();let open=[0];for(let i=1;i<U.length;i++){if(uStat(us[i-1]).done)open.push(i);else break}if(S.custom.length)open.push(U.length);return open}
+
+/* storage: local + per-person db */
+let db=null,docRef=null,sessRef=null,dbReady=false,saveT=0;
+function save(){S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(push,800)}
+function push(){if(!docRef||!dbReady)return;docRef.set({json:JSON.stringify(S),updated:S.updated}).catch(()=>{})}
+
+/* voice */
+let tts=null,dict=null,sample=null,ruVoice=null;
+function pickVoice(){try{const v=speechSynthesis.getVoices().filter(v=>/^ru/i.test(v.lang));ruVoice=v.find(v=>/female|milena|google/i.test(v.name))||v[0]||null}catch(e){}}
+try{speechSynthesis.onvoiceschanged=pickVoice;pickVoice()}catch(e){}
+let speakingBtn=null;
+/* speech out: device voice first when it has Russian (plays straight from the tap), Claude voice otherwise; a watchdog tells the person when nothing played */
+let ttsState="idle",hasSS=false;try{hasSS=!!window.speechSynthesis&&typeof SpeechSynthesisUtterance!=="undefined"}catch(e){}
+/* standalone: Google voice. Lesson audio ships as files in audio/ (instant); anything else streams from Google */
+const gH=s=>{let h=5381;for(const c of s)h=((h*33)^c.codePointAt(0))>>>0;return h.toString(36)};
+function useG(){return SOLO&&(S.voice==="auto"||S.voice==="google")}
+let gAud=null;
+function gLines(lines,btn,ok,end){
+  try{if(gAud){gAud.onended=gAud.onerror=null;gAud.pause()}}catch(e){}
+  let i=0;const next=()=>{if(i>=lines.length){end();return}const l=lines[i++],lg=l.lang==="he"?"iw":"ru",t=l.text.trim();
+    const a=new Audio();gAud=a;let tried=0;
+    const src=()=>tried?"https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl="+lg+"&q="+encodeURIComponent(t):"audio/"+gH(lg+":"+t)+".mp3";
+    a.preservesPitch=!(l.pitch&&l.pitch<1);a.src=src();a.playbackRate=(l.rate||1)*(l.pitch&&l.pitch<1?.93:1);
+    a.onplaying=ok;a.onended=next;
+    a.onerror=()=>{if(!tried){tried=1;a.src=src();a.playbackRate=(l.rate||1);a.play().catch(()=>{})}else{end();if(hasSS)browserLines(lines.slice(i-1),btn);else toast(NOSOUND)}};
+    a.play().catch(()=>{})};
+  next();
+}
+function useTts(){if(!tts)return false;if(S.voice==="browser")return false;if(S.voice==="auto")return !(hasSS&&ruVoice);return true}
+function ttsVoice(alt){const v=["airy","buttery","glassy","rounded"].includes(S.voice)?S.voice:"airy";return alt?(v==="rounded"?"airy":"rounded"):v}
+let toastT=0;
+function toast(html,btn){const t=$("toast");t.innerHTML=html+'<button class="chip" id="toastX" style="margin-top:8px">'+(btn||"הבנתי 👍")+'</button>';t.classList.add("on");$("toastX").onclick=()=>t.classList.remove("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),15000)}
+const ART="https://claude.ai/artifact/En2q25LWDoBaGVYxC7cWXW",isAndroid=/Android/i.test(navigator.userAgent);
+function chromeA(t){return `<button class="cr" data-copylink>${t||"איך פותחים בכרום"}</button>`}
+function chromeHelp(){toast(`<b>פתיחה בכרום, ב-3 צעדים:</b><br>1. לחץ "העתק קישור" למטה.<br>2. פתח את אפליקציית כרום.<br>3. לחץ על שורת הכתובת למעלה, הדבק ולחץ אנטר.<div class="lnk" dir="ltr">${ART}</div><button class="chip" id="cpy" style="margin:6px 0 0 8px">📋 העתק קישור</button>`);
+  $("cpy").onclick=()=>{const b=$("cpy");(navigator.clipboard?navigator.clipboard.writeText(ART):Promise.reject()).then(()=>{b.textContent="הועתק ✓"},()=>{b.textContent="סמן את הקישור ולחץ העתק";const r=document.createRange();r.selectNodeContents(document.querySelector("#toast .lnk"));const sel=getSelection();sel.removeAllRanges();sel.addRange(r)})};clearTimeout(toastT)}
+const NOSOUND=`<b>לא הצלחתי להשמיע קול.</b><br>1. בדוק שהווליום של הטלפון לא על שקט.<br>2. אם פתחת את הדף מתוך אפליקציית Claude, פתח אותו בדפדפן כרום: ${chromeA()}.<br>3. אם זה עדיין שקט, נסה בהגדרות למטה קול אחר.`;
+function speakLines(lines,btn){ /* lines: [{text,lang,rate,voiceAlt,pitch}] */
+  if(speakingBtn&&speakingBtn!==btn)speakingBtn.classList.remove("sp");speakingBtn=btn||null;if(btn)btn.classList.add("sp");
+  const end=()=>{if(btn)btn.classList.remove("sp")};let started=false;
+  const dog=setTimeout(()=>{if(!started){end();toast(NOSOUND)}},3500);
+  const ok=()=>{started=true;clearTimeout(dog)};
+  if(useG()){gLines(lines,btn,ok,end);return}
+  if(useTts()){
+    tts.speak(lines.map(l=>({text:l.text,language:l.lang,rate:l.rate,voice:ttsVoice(l.voiceAlt)}))).then(()=>{ok();end()},e=>{clearTimeout(dog);end();
+      if(e&&e.code==="not_granted"){tts=null;renderSettings()}
+      if(hasSS){browserLines(lines,btn)}else toast(NOSOUND)});
+    ttsWatch=ok;return;
+  }
+  if(!hasSS){clearTimeout(dog);end();toast(NOSOUND);return}
+  browserLines(lines,btn,ok,end);
+}
+let ttsWatch=null;
+function browserLines(lines,btn,ok,end){
+  ok=ok||(()=>{});end=end||(()=>{if(btn)btn.classList.remove("sp")});
+  try{
+    if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();
+    speechSynthesis.resume();
+    lines.forEach((l,i)=>{const u=new SpeechSynthesisUtterance(l.text);u.lang=l.lang==="he"?"he-IL":"ru-RU";if(l.lang!=="he"&&ruVoice)u.voice=ruVoice;u.rate=l.rate||1;if(l.pitch)u.pitch=l.pitch;
+      u.onstart=ok;if(i===lines.length-1)u.onend=end;u.onerror=ev=>{end();if(ev&&ev.error&&ev.error!=="interrupted"&&ev.error!=="canceled")toast(NOSOUND)};speechSynthesis.speak(u)});
+  }catch(e){end();toast(NOSOUND)}
+}
+function say(text,slow,btn){speakLines([{text,lang:"ru",rate:Math.max(.7,(slow?S.rate-.2:S.rate))}],btn)}
+function sayHe(text){speakLines([{text,lang:"he",rate:1,voiceAlt:1}])}
+function playDialog(lines,btn){speakLines(lines.map((l,i)=>({text:l[0],lang:"ru",rate:S.rate,voiceAlt:i%2,pitch:i%2?.8:1.2})),btn)}
+/* home */
+function render(){
+  const T=today();
+  document.body.classList.toggle("notr",!S.showTr);document.body.classList.toggle("noru",!S.showRu);$("optTr").checked=S.showTr;$("optSelfRec").checked=S.selfRec!==false;$("optWarm").checked=S.warm!==false;$("optRu").checked=S.showRu;
+  if(S.todayD!==T){S.todayD=T;S.todayN=0}
+  $("sStreak").textContent=(S.lastDay>=T-1||(S.lastDay===T-2&&S.freeDay<T-7))?S.streak:0;$("sXp").textContent=S.xp;
+  $("sKnown").textContent=Object.values(S.items).filter(s=>s.b>=1).length;
+  $("goalBar").style.width=Math.min(100,S.todayN/GOAL*100)+"%";
+  $("goalTxt").textContent=S.todayN>=GOAL?"היעד של היום הושג":"יעד יומי: "+Math.min(S.todayN,GOAL)+"/"+GOAL;
+  const due=all().filter(w=>S.items[w.ru]&&S.items[w.ru].due<=T).length;
+  $("startTxt").textContent=S.todayN>=GOAL?"עוד סיבוב קצר":due?"התחל ("+due+" לחזרה)":"התחל את הנסיעה של היום";
+  const us=units(),op=unlocked();let cur=op.filter(i=>i<U.length).pop();
+  const showN=Math.max(...op.filter(i=>i<U.length))+1;
+  $("metro").innerHTML=us.map((u,i)=>{if(i===U.length&&showN+1<U.length)return "</details>"+stHtml(u,i);return stHtml(u,i)}).join("")+(showN+1<U.length&&!S.custom.length?"</details>":"");
+  function stHtml(u,i){const st=uStat(u),o=op.includes(i),cls=!o?"lock":st.done?"done":i===cur||u.mine?"cur":"";
+    const p=Math.round(st.k/st.n*100);
+    return (i===showN+1&&!u.mine?`<details class="more"><summary>🔒 עוד ${U.length-showN-1} תחנות בהמשך הקו (לחץ כדי לראות)</summary>`:"")+`<div class="st ${cls}" data-st="${i}" role="button" tabindex="0"><span class="dot">${u.mine?"★":i+1}</span><span><span class="nm">${esc(u.n)}</span><small>${o?esc(u.d):"נפתח כשתסיים את התחנה הקודמת"}</small>${o?`<span class="bar"><u style="width:${p}%"></u></span>`:""}</span><span class="pc">${!u.mine&&st.done?`<button class="chip" data-dlg="${i}" aria-label="שיחה">🎧 שיחה</button>`:o?st.k+"/"+st.n:"🔒"}</span></div>`}
+  const seen=all().filter(w=>S.items[w.ru]);
+  $("bankN").textContent=seen.length;
+  renderMe(T);joy(T);
+  $("bank").innerHTML=seen.length?seen.map(wRow).join(""):'<p class="note">המילים שתלמד יופיעו כאן.</p>';
+  renderSettings();
+}
+function wRow(w){return `<div class="wd"><button class="play" data-say="${esc(w.ru)}" aria-label="השמע">${PLAY}</button><span><span class="he">${esc(w.he)}</span><br><span class="tr">${trH(w.tr)}</span> <span class="ru">${esc(w.ru)}</span></span><span></span></div>`}
+function renderMe(T){
+  const rows=Object.entries(TYPES).map(([k,l])=>{const x=S.types[k];if(!x||!x.n)return "";const p=k==="mic"?Math.round(x.sum/x.n):Math.round(x.ok/x.n*100);
+    return `<div class="mrow"><span>${l}</span><i><u style="width:${p}%"></u></i><b>${p}%</b></div>`}).join("");
+  const days=[...Array(7)].map((_,i)=>T-6+i),dn=["א","ב","ג","ד","ה","ו","ש"];
+  const week=days.map(d=>{const ss=S.sess.filter(x=>x.day===d),m=ss.reduce((a,x)=>a+x.min,0);const wd=new Date(d*864e5).getUTCDay();return `<div><span class="${ss.length?"on":""}"></span>${dn[wd]}${m?`<br>${m} ד'`:""}</div>`}).join("");
+  const wk=weakList().slice(0,5);
+  const strong=all().filter(w=>{const s=S.items[w.ru];return s&&s.h&&s.h.length>=3&&s.h.slice(-3)==="111"}).sort((a,b)=>S.items[b.ru].b-S.items[a.ru].b).slice(0,5);
+  const dl=Object.entries(S.dlgR).map(([u,r])=>`${U[u].n}: ${r.ok} מתוך ${r.n}`).join(" · ");
+  const hist=s=>[...(s.h||"")].map(x=>x==="1"?"●":"○").join("");
+  const item=(w,cls)=>`<div class="wd ${cls}"><button class="play" data-say="${esc(w.ru)}" aria-label="השמע">${PLAY}</button><span><span class="he">${esc(w.he)}</span><br><span class="tr">${trH(w.tr)}</span></span><span class="hist" title="הניסיונות האחרונים">${hist(S.items[w.ru])}</span></div>`;
+  $("me").innerHTML=!S.sess.length&&!rows?'<p class="note" style="margin:0">אחרי התרגול הראשון יופיע כאן מה הולך לך טוב ומה כדאי לחזק. האפליקציה זוכרת כל תשובה ומתאימה את התרגול הבא.</p>':
+  `<div class="week">${week}</div>
+  ${rows?`<p class="mh">לפי סוג תרגיל</p>${rows}`:""}
+  ${wk.length?`<p class="mh">כדאי לחזק (ייכנסו לתרגול הבא)</p><div class="res" style="margin:0">${wk.map(w=>item(w,"weak")).join("")}</div>`:""}
+  ${strong.length?`<p class="mh">הולך לך מצוין</p><div class="res" style="margin:0">${strong.map(w=>item(w,"")).join("")}</div>`:""}
+  ${dl?`<p class="mh">שיחות</p><p class="note" style="margin:0">${esc(dl)}</p>`:""}
+  <p class="note">● הצלחה ○ עוד לא, בניסיונות האחרונים. סך הכול ${S.sess.length} תרגולים.</p>`;
+}
+function renderSettings(){
+  $("rates").innerHTML=[[.7,"לאט"],[.85,"נינוח"],[1,"רגיל"]].map(([r,l])=>`<button class="chip ${S.rate==r?"on":""}" data-rate="${r}">${l}</button>`).join("");
+  const vs=[["auto","אוטומטי"]].concat(SOLO?[["google","קול גוגל"]]:[],tts?[["airy","קול 1"],["buttery","קול 2"],["glassy","קול 3"],["rounded","קול 4"]]:[],hasSS?[["browser","קול המכשיר"]]:[]);
+  $("voices").innerHTML=vs.map(([v,l])=>`<button class="chip ${S.voice===v?"on":""}" data-voice="${v}">${l}</button>`).join("");
+  $("voiceNote").textContent=SOLO?"\"אוטומטי\" ו\"קול גוגל\" = הקול של Google Translate (מילות השיעור שמורות באפליקציה ומתנגנות מיד). \"קול המכשיר\" עובד גם בלי אינטרנט.":(!tts&&!hasSS)?"הדפדפן הזה לא יודע להשמיע קול. פתח את הקישור בדפדפן כרום.":(!tts&&!ruVoice)?"לא נמצא בטלפון קול רוסי. אפשר להוסיף אותו: הגדרות ← מערכת ← שפות ← פלט של המרת טקסט לדיבור ← מנוע Google ← התקנת נתוני קול ← רוסית.":"לחץ על קול כדי לשמוע דוגמה. \"אוטומטי\" בוחר את מה שעובד הכי טוב במכשיר.";
+}
+document.addEventListener("click",e=>{
+  if(e.target.closest("[data-copylink]")){chromeHelp();return}
+  const sl=e.target.closest("[data-slow]");if(sl){say(sl.dataset.slow,true);return}
+  const b=e.target.closest("[data-say]");if(b){say(b.dataset.say,false,b);return}
+  const ch=e.target.closest("[data-chain]");if(ch){chain(ch);return}
+  const dl=e.target.closest("[data-dlg]");if(dl){LOG=[];Q=[{t:"dlg",u:+dl.dataset.dlg}];qi=0;gain=0;stats={ok:0,tot:0};T0=Date.now();$("ses").classList.add("on");show();return}
+  const r=e.target.closest("[data-rate]");if(r){S.rate=+r.dataset.rate;save();renderSettings();say("Привет! Как дела?");return}
+  const v=e.target.closest("[data-voice]");if(v){S.voice=v.dataset.voice;S.vpick=1;save();renderSettings();say("Привет! Как дела?");return}
+  const a=e.target.closest("[data-add]");if(a){addCustom(JSON.parse(a.dataset.add));a.textContent="נוסף ✓";a.disabled=true}
+});
+
+$("optSelfRec").onchange=e=>{S.selfRec=e.target.checked;save()};
+$("expP").onclick=()=>{const code="RUL1:"+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  sheet(`<h3>ההתקדמות שלך</h3><p class="note">העתק את הקוד, ובאפליקציה השנייה פתח הגדרות ולחץ "הדבק התקדמות".</p><textarea id="expT" readonly style="width:100%;height:120px;font-size:12px;direction:ltr">${code}</textarea><div class="row"><button class="btn" id="expC">📋 העתק</button><button class="btn ghost" data-close>תודה! 👍</button></div>`);
+  $("expC").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(code):Promise.reject()).then(()=>{$("expC").textContent="הועתק ✓"},()=>{$("expT").select();$("expC").textContent="סמן ולחץ העתק"})}};
+$("impP").onclick=()=>{sheet(`<h3>הדבקת התקדמות</h3><p class="note">הדבק כאן את הקוד מהאפליקציה השנייה. ההתקדמות כאן תוחלף בו.</p><textarea id="impT" style="width:100%;height:120px;font-size:12px;direction:ltr"></textarea><div class="row"><button class="btn" id="impGo">החלף להתקדמות הזו</button><button class="btn ghost" data-close>ביטול</button></div><p class="note" id="impMsg"></p>`);
+  $("impGo").onclick=()=>{try{const t=$("impT").value.trim().replace(/^RUL1:/,"");const o=JSON.parse(decodeURIComponent(escape(atob(t))));if(!o||typeof o.items!=="object")throw 0;
+    const keep={rate:S.rate,voice:S.voice,vpick:S.vpick};S=Object.assign(S,o,keep);S.updated=Date.now();save();closeSheet();render();toast("<b>ההתקדמות הועברה ✓</b>","תודה! 👍")}catch(e){$("impMsg").textContent="הקוד לא תקין. ודא שהעתקת את כולו."}}};
+$("optWarm").onchange=e=>{S.warm=e.target.checked;save()};
+$("optTr").onchange=e=>{S.showTr=e.target.checked;save();render()};
+$("optRu").onchange=e=>{S.showRu=e.target.checked;save();render()};
+/* gentle success chime, silence on a miss */
+let AC=null;function chime(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;[660,990].forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t+i*.09);g.gain.linearRampToValueAtTime(.12,t+i*.09+.02);g.gain.exponentialRampToValueAtTime(.001,t+i*.09+.35);o.connect(g).connect(AC.destination);o.start(t+i*.09);o.stop(t+i*.09+.4)})}catch(e){}}
+/* translator panel, reachable from every screen */
+S.trDir=S.trDir||"he2ru";
+function trDirUI(){if(dict)askMicIdle();document.querySelectorAll("[data-dir]").forEach(b=>b.classList.toggle("on",b.dataset.dir===S.trDir));
+  const he=S.trDir==="he2ru";$("askI").placeholder=he?"כתוב בעברית, למשל: אני רעב":"מה שמעת? אפשר ברוסית, באנגלית או בעברית, למשל: ничего / nichevo / ניצ'בו";
+  $("askI").dir=he?"rtl":"auto";
+  $("askNote").textContent=(he?"אומרים או כותבים בעברית ומקבלים רוסית מדוברת.":"שמעת מילה ולא הבנת? כתוב או אמור אותה כמו ששמעת, ותקבל מה היא אומרת.")+(dict?" אפשר גם ללחוץ על הכפתור הכחול ולהגיד בקול.":"")+" כל מה שתוסיף נכנס לשיעורים הקרובים, 2 מילים בכל שיעור.";}
+function renderDict(){const c=S.custom;$("myDict").innerHTML=c.length?c.slice().reverse().map(w=>wRow(Object.assign({},w))).join(""):'<p class="note">עוד ריק. מה שתוסיף יופיע כאן.</p>';$("dictN").textContent=c.length?`במילון שלך ${c.length} מילים.`:""}
+function openTr(){trDirUI();renderDict();$("askR").innerHTML="";$("trp").classList.add("on");setTimeout(()=>$("askI").focus(),50)}
+$("fab").onclick=openTr;$("openTr").onclick=openTr;
+$("trX").onclick=()=>$("trp").classList.remove("on");
+$("trp").addEventListener("click",e=>{if(e.target.id==="trp")$("trp").classList.remove("on");const d=e.target.closest("[data-dir]");if(d){S.trDir=d.dataset.dir;save();trDirUI();$("askR").innerHTML=""}});
+/* free translation for the standalone version (Google Translate's public endpoint) */
+async function gtx(q,sl,tl){
+  const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl="+sl+"&tl="+tl+"&q="+encodeURIComponent(q));
+  if(!r.ok)throw {code:r.status===429?"rate_limited":"x"};
+  const j=await r.json();return (j[0]||[]).filter(x=>x&&x[0]).map(x=>x[0]).join("").trim();
+}
+async function freeTr(q,ru2he){
+  if(!ru2he){const ru=await gtx(q,"he","ru");if(!ru)throw 0;return {ru,he:q,tr:""}}
+  const ru=/[а-яё]/i.test(q)?q:await gtx(q,"auto","ru");const he=await gtx(ru,"ru","he");if(!he)throw 0;return {ru,he,tr:""};
+}
+/* bottom sheet */
+function sheet(html){$("sbox").innerHTML=html;$("sheet").classList.add("on")}
+function closeSheet(){$("sheet").classList.remove("on")}
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.closest("[data-close]"))closeSheet()});
+/* station sheet: its words, play all in a row, practise only this station */
+function openStation(i){
+  const us=units(),u=us[i],o=unlocked().includes(i),st=uStat(u);
+  const ws=u.w.map(w=>Object.assign({u:i},w));
+  sheet(`<h3>${esc(u.n)}</h3><p class="note" style="margin:0">${o?`למדת ${st.k} מתוך ${st.n}`:"התחנה עוד נעולה, אבל אפשר כבר להקשיב"}</p>
+  <div class="row"><button class="btn" id="stAll">▶ השמע את כולן ברצף</button>${o?'<button class="btn y" id="stGo">תרגל רק את התחנה הזו</button>':""}</div>
+  <div class="res">${ws.map(wRow).join("")}</div><div class="row"><button class="btn ghost" data-close>תודה! 👍</button></div>`);
+  $("stAll").onclick=()=>speakLines(ws.map(w=>({text:w.ru,lang:"ru",rate:S.rate})),$("stAll"));
+  if(o)$("stGo").onclick=()=>{closeSheet();startStation(i)};
+}
+function startStation(i){
+  if(dict&&S.warm!==false)openDict(ruLang()).catch(()=>{});
+  const ws=all().filter(w=>w.u===i),seen=shuf(ws.filter(w=>S.items[w.ru])),fresh=ws.filter(w=>!S.items[w.ru]).slice(0,5);
+  const q=[];fresh.forEach(w=>{q.push({t:"intro",w})});
+  q.push(...shuf(seen.slice(0,10).map(w=>({t:Math.random()<.5?"speak":"listen",w})).concat(fresh.map(w=>({t:"listen",w,nw:1})),fresh.map(w=>({t:"speak",w,nw:1})))));
+  LOG=[];Q=q;qi=0;gain=0;stats={ok:0,tot:0};T0=Date.now();$("ses").classList.add("on");show();
+}
+document.addEventListener("click",e=>{const st=e.target.closest("[data-st]");if(st&&!e.target.closest("button"))openStation(+st.dataset.st)});
+document.addEventListener("keydown",e=>{const st=e.target.closest&&e.target.closest("[data-st]");if(st&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openStation(+st.dataset.st)}});
+/* say "how do you say" out loud, in Hebrew */
+let askT=0,askTxt="";
+function askPartial(t){$("askI").value=(askTxt+" "+t).trim();if(t)$("askMic").innerHTML=MIC+"<span>שומע אותך ✓</span>";clearTimeout(askT);askT=setTimeout(()=>dict&&dict.stop().catch(()=>{}),1200)}
+function askFinal(t){askTxt=(askTxt+" "+t).trim();$("askI").value=askTxt;clearTimeout(askT);askT=setTimeout(()=>dict&&dict.stop().catch(()=>{}),1200)}
+function askReadyUI(){if(dmode==="ask"){$("askMic").innerHTML=MIC+"<span>מקשיב… "+(S.trDir==="ru2he"?"אמור את המילה":"דבר בעברית")+" (לחץ לעצירה)</span>";$("askI").placeholder=S.trDir==="ru2he"?"אמור את מה ששמעת…":"דבר עכשיו, בעברית…"}}
+function askDone(){dmode="ru";askMicIdle();trDirUI();clearTimeout(askT);
+  const q=askTxt.replace(/^(איך אומרים|איך אומר|איך להגיד)\s*/,"").trim();askTxt="";if(q){$("askI").value=q;$("askF").requestSubmit()}}
+const MICL=()=>MIC+"<span>"+(S.trDir==="ru2he"?"אמור את המילה ששמעת":"אמור בעברית מה תרצה להגיד")+"</span>";
+function askMicIdle(){const m=$("askMic");m.classList.remove("rec");m.innerHTML=MICL()}
+$("askMic").onclick=()=>{
+  if(dictOpen&&dmode==="ask"){dict.stop().catch(()=>{});return}
+  /* in the middle of a lesson the mic is open in Russian: close it and reopen in the language needed (same tap) */
+  if(dictOpen){ignoreIdle=true;cancelCapture();dict.stop().catch(()=>{});dictOpen=false;dictReady=false}
+  askTxt="";$("askI").value="";const m=$("askMic");m.classList.add("rec");m.innerHTML=MIC+"<span>רגע… מכין את המיקרופון</span>";askOpening=true;
+  openDict(S.trDir==="ru2he"?(S.ruOff?null:"ru"):"he").catch(e=>{dmode="ru";askMicIdle();$("askNote").textContent=e&&e.code==="not_granted"?"המיקרופון כבוי לדף הזה. אפשר להקליד.":"המיקרופון לא נפתח, נסה שוב או הקלד."})};
+/* small moments of joy, each shown once */
+function joy(T){
+  S.cele=S.cele||{};
+  const d=U.findIndex((u,i)=>!S.cele[i]&&uStat(units()[i]).done);
+  if(d>=0){S.cele[d]=1;save();const nxt=U[d+1];toast(`<b>🎉 סיימת את התחנה "${esc(U[d].n)}"!</b><br>${nxt?`נפתחה תחנה חדשה: ${esc(nxt.n)}.`:"סיימת את כל הקו. כל הכבוד!"}`,"👏 קיבלתי, תודה");return}
+  const wk=Math.floor((T+3)/7);
+  if(S.weekShown!==wk&&S.sess.length){const days=new Set(S.sess.filter(x=>x.day>=T-7&&x.day<T).map(x=>x.day)).size;
+    if(days>=3){S.weekShown=wk;save();const min=S.sess.filter(x=>x.day>=T-7&&x.day<T).reduce((a,x)=>a+x.min,0);toast(`<b>💪 עוד שבוע חלף!</b><br>תרגלת ${days} ימים, בערך ${min} דקות. ממשיכים ככה.`,"👏 קיבלתי, תודה")}}
+}
+/* first-time explanation, three short screens */
+const ONB=[["🎧","שומעים","בכל שיעור שומעים מילים ומשפטים ברוסית. לוחצים על הרמקול הצהוב כדי לשמוע, ועל 🐢 כדי לשמוע לאט."],["🎙","אומרים","לוחצים על הכפתור הכחול הגדול ואומרים בקול. ההקלטה נעצרת לבד כשמפסיקים לדבר, ומקבלים ציון."],["🚇","מתקדמים בקו","כל תחנה היא נושא. מה שקשה חוזר יותר, ובסוף כל תחנה יש שיחה קצרה. 4 עד 6 דקות ביום מספיקות."]];
+function onboard(k){k=k||0;const o=ONB[k];
+  sheet(`<div class="onb"><div class="big">${o[0]}</div><h3>${o[1]}</h3><p>${o[2]}</p><div class="dots">${ONB.map((_,i)=>`<i class="${i===k?"on":""}"></i>`).join("")}</div><button class="go" id="onbN">${k<ONB.length-1?"הבא":"יאללה, מתחילים"}</button></div>`);
+  $("onbN").onclick=()=>{if(k<ONB.length-1)onboard(k+1);else{S.onb=1;save();closeSheet()}}}
+$("replayOnb").onclick=()=>onboard(0);
+/* how do you say */
+$("askF").addEventListener("submit",async e=>{
+  e.preventDefault();const q=$("askI").value.trim();if(!q)return;
+  const qn=q.replace(/[?.!,]/g,""),ru2he=S.trDir==="ru2he";
+  const hits=ru2he?all().filter(w=>ksim(q,w.ru)>=.75).slice(0,5):all().filter(w=>w.he.replace(/[?.!,]/g,"").includes(qn)).slice(0,5);
+  const out=$("askR");
+  out.innerHTML=hits.map(wRow).join("");
+  if(!sample&&!SOLO){if(!hits.length)out.innerHTML='<p class="note">לא מצאתי במילים של האפליקציה. נסה מילה אחרת.</p>';return}
+  const box=document.createElement("div");box.className="wd";box.innerHTML='<span></span><span class="note" style="margin:0">'+(SOLO?"מתרגם…":"שואל את Claude…")+'</span><span></span>';out.appendChild(box);
+  try{
+    const r=SOLO?await freeTr(q,ru2he):await sample.json((ru2he?`A Hebrew speaker learning Russian heard a Russian word or phrase and wrote it the way they heard it. It may be in Cyrillic, in Latin letters or in Hebrew letters, and may be misspelled: "${q}". Work out the most likely modern spoken Russian word or phrase they heard and translate it into Hebrew.
+`:`Translate this Hebrew phrase into natural, modern, friendly spoken Russian (casual "ты" form unless it is clearly formal; how a young person in Moscow would really say it today): "${q}".
+`)+`The "tr" field is required and must be written in Hebrew letters with niqqud, never Latin. Return JSON only: {"ru":"Russian in Cyrillic","tr":"Hebrew-letter transliteration with niqqud, syllables split by hyphens, the stressed syllable wrapped in square brackets, e.g. סְפָּה-[סִי]-בָּה","he":"short Hebrew meaning","tip":"one short Hebrew sentence on usage or pronunciation, or empty"}`,{modelTier:"quick"});
+    if(!r||!r.ru)throw 0;
+    const ru=String(r.ru);let tr=String(r.tr||r.translit||r.transliteration||"").trim();
+    if(!/[\u05d0-\u05ea]/.test(tr))tr=ruHe(ru); /* never leave it without Hebrew letters */
+    const w={ru,tr,he:String(r.he||q)};
+    const known=!!all().find(x=>x.ru===w.ru);
+    box.className="trres";
+    box.innerHTML=`<p class="mean" style="margin:0">${esc(w.he)}</p><p class="trx">${trH(w.tr)}</p><p class="ru" style="text-align:center;font-size:17px;margin:0">${esc(w.ru)}</p>${r.tip?`<p class="note" style="text-align:center">${esc(r.tip)}</p>`:""}
+    <div class="tools"><button class="play" data-say="${esc(w.ru)}" aria-label="השמע">${PLAY}</button><button class="chip" data-slow="${esc(w.ru)}">🐢 לאט</button>${w.ru.trim().includes(" ")?`<button class="chip" data-chain="${esc(w.ru)}">🧩 לפרק</button>`:""}<button class="btn y" data-add='${esc(JSON.stringify(w))}' ${known?"disabled":""}>${known?"כבר במילון":"➕ הוסף למילון"}</button></div><div class="chn"></div>`;
+
+  }catch(err){box.innerHTML='<span></span><span class="note" style="margin:0">'+(err&&err.code==="rate_limited"?"יותר מדי בקשות, נסה עוד דקה.":"לא הצלחתי לתרגם כרגע.")+'</span><span></span>'}
+});
+function addCustom(w){if(all().find(x=>x.ru===w.ru))return;w.added=today();S.custom.push(w);save();render();renderDict()}
+
+/* session */
+let Q=[],qi=0,gain=0,stats={ok:0,tot:0},T0=0;
+function buildSession(){
+  const T=today(),A=all(),op=unlocked();
+  const due=shuf(A.filter(w=>S.items[w.ru]&&S.items[w.ru].due<=T)).sort((a,b)=>S.items[a.ru].b-S.items[b.ru].b).slice(0,6);
+  const nN=Math.max(3,5-Math.floor(due.length/3));
+  const mine=A.filter(w=>w.u===U.length&&!S.items[w.ru]).slice(0,2);
+  const fresh=mine.concat(A.filter(w=>w.u<U.length&&op.includes(w.u)&&!S.items[w.ru]).slice(0,Math.max(1,nN-mine.length)));
+  let rev=due.map(w=>({t:(S.items[w.ru].b>=1&&Math.random()<.6)?"speak":"listen",w}));
+  if(!rev.length&&!fresh.length)rev=shuf(A.filter(w=>S.items[w.ru])).sort((a,b)=>(S.items[b.ru].bad||0)-(S.items[a.ru].bad||0)).slice(0,8).map(w=>({t:Math.random()<.6?"speak":"listen",w}));
+  /* extra practice on weak spots: words with a shaky recent history, in the exercise type that goes worse for them */
+  const inRev=new Set(rev.map(c=>c.w.ru)),wk=weakList().filter(w=>!inRev.has(w.ru)).slice(0,3);
+  wk.forEach(w=>{const s=S.items[w.ru],la=itemAcc({h:s.t_listen}),sa=itemAcc({h:s.t_speak});rev.push({t:(sa!==null&&(la===null||sa<la))?"speak":(la!==null&&(sa===null||la<sa))?"listen":"speak",w,weak:1})});
+  /* each new word: meet it, recognise it about 3 cards later, say it from memory about 6 cards later */
+  const q=[],put=(i,c)=>{while(q[i])i++;q[i]=c};
+  fresh.forEach((w,k)=>{put(k*2,{t:"intro",w});put(k*2+3,{t:"listen",w,nw:1});put(k*2+6,{t:"speak",w,nw:1})});
+  const r=rev.slice();for(let i=0;i<q.length&&r.length;i++)if(!q[i])q[i]=r.shift();
+  return q.filter(Boolean).concat(r);
+}
+let isReview=false;
+function runQ(q,rev){if(dict&&S.warm!==false)openDict(ruLang()).catch(()=>{});isReview=!!rev;LOG=[];Q=q;qi=0;gain=0;stats={ok:0,tot:0};T0=Date.now();$("ses").classList.add("on");show()}
+/* review: words from the last 3 lessons, or from the very start, weakest first */
+function reviewQ(scope){
+  let pool;
+  if(scope==="recent"){const its=new Set(S.sess.slice(-3).flatMap(x=>x.its||[]));pool=all().filter(w=>its.has(w.ru));if(pool.length<6)pool=all().filter(w=>S.items[w.ru]).sort((a,b)=>(S.items[b.ru].up||0)-(S.items[a.ru].up||0)).slice(0,12)}
+  else pool=all().filter(w=>S.items[w.ru]);
+  pool=pool.sort((a,b)=>(itemAcc(S.items[a.ru])??1)-(itemAcc(S.items[b.ru])??1)).slice(0,scope==="recent"?12:16);
+  return shuf(pool).map(w=>({t:Math.random()<.55?"speak":"listen",w}));
+}
+$("start").onclick=()=>{
+  const seenN=Object.keys(S.items).length;
+  if((S.sinceRev||0)>=3&&seenN>=8){
+    sheet(`<div class="onb"><div class="big">🔁</div><h3>רוצה שנעצור לחזרה?</h3><p>עשית ${S.sinceRev} שיעורים מאז החזרה האחרונה. חזרה עוזרת למילים להיקלט לאורך זמן.</p>
+    <div style="display:grid;gap:10px"><button class="go" id="rvR">חזרה על 3 השיעורים האחרונים</button><button class="btn" id="rvA">חזרה על הכל מההתחלה</button><button class="btn ghost" id="rvN">לא עכשיו, שיעור רגיל</button></div></div>`);
+    $("rvR").onclick=()=>{closeSheet();S.sinceRev=0;runQ(reviewQ("recent"),1)};
+    $("rvA").onclick=()=>{closeSheet();S.sinceRev=0;runQ(reviewQ("all"),1)};
+    $("rvN").onclick=()=>{closeSheet();S.sinceRev=1;runQ(buildSession())};
+    return;
+  }
+  runQ(buildSession());
+};
+function flushLog(){
+  if(!LOG.length)return;const ts=Date.now(),day=today(),n=LOG.filter(x=>x.t!=="mic").length,ok=LOG.filter(x=>x.t!=="mic"&&x.ok).length;
+  const its=[...new Set(LOG.map(x=>x.ru).filter(r=>!r.startsWith("dlg:")))].slice(0,30);
+  S.sess.push({day,ts,n,ok,min:Math.max(1,Math.round((ts-T0)/60000)),its,rev:isReview?1:0});S.sess=S.sess.slice(-90);
+  if(!isReview)S.sinceRev=(S.sinceRev||0)+1;
+  const rows=LOG;LOG=[];
+  if(sessRef&&dbReady)sessRef.doc(String(ts)).set({day,ts,attempts:rows}).catch(()=>{});
+}
+$("quit").onclick=()=>{closeDict();flushLog();$("ses").classList.remove("on");save();render()};
+let advance=null;
+$("next").onclick=()=>{if(advance){const f=advance;advance=null;f()}};
+function ready(f,label){const n=$("next");n.disabled=false;n.textContent=label||"המשך";advance=f}
+/* one big button at a time: the mic until there is a result, then "continue" */
+function footMode(m){const f=document.querySelector(".foot");f.classList.toggle("micfirst",m==="mic");f.classList.toggle("nextfirst",m==="next")}
+/* success: a clear celebration that stays about 3 s, with a countdown and a way to stay */
+let winT=0;
+function celebrate(title,sub,nx,ms){ms=ms||3000;const cid=qi;const el=$("win");
+  el.innerHTML=`<div class="wcheck">✓</div><div><b>${esc(title)}</b>${sub?`<br><span>${esc(sub)}</span>`:""}<i class="wbar"><u style="animation-duration:${ms}ms"></u></i></div><button class="chip" id="wstay">רגע, להישאר</button>`;
+  el.classList.remove("on");void el.offsetWidth;el.classList.add("on");
+  clearTimeout(winT);winT=setTimeout(()=>{el.classList.remove("on");if(qi===cid&&advance){advance=null;nx()}},ms);
+  $("wstay").onclick=()=>{clearTimeout(winT);el.classList.remove("on")}}
+function autoNext(nx,ms){celebrate("מושלם!","ממשיכים לבד…",nx,ms)}
+function prog(){$("pbar").style.width=(qi/Q.length*100)+"%";$("pxp").textContent="+"+gain;
+  const left=Math.max(0,Q.length-qi),m=Math.ceil(left*15/60);$("cnt").textContent=qi<Q.length?`כרטיס ${qi+1} מתוך ${Q.length} · ${m<=1?"פחות מדקה":"עוד כ-"+m+" דק'"}`:"סיימת!"}
+
+/* memory of every attempt: per item recent history, per exercise type totals, and a log per session */
+let LOG=[],cardT=0;
+const TYPES={listen:"הבנה בשמיעה",speak:"אמירה מהזיכרון",dlg:"הבנת שיחה",mic:"הגייה (מיקרופון)"};
+function logA(ru,t,ok,extra){
+  const ty=S.types[t]||(S.types[t]={ok:0,n:0});ty.n++;if(ok)ty.ok++;
+  LOG.push(Object.assign({ru,t,ok:ok?1:0,ms:Date.now()-cardT,at:Date.now()},extra||{}));
+}
+function itemAcc(s){const h=(s&&s.h)||"";if(!h)return null;return [...h].filter(x=>x==="1").length/h.length}
+function weakList(){return all().filter(w=>{const s=S.items[w.ru];if(!s||!s.h)return false;const a=itemAcc(s);return (s.h.length>=2&&a<.7)||s.h.slice(-1)==="0"}).sort((a,b)=>itemAcc(S.items[a.ru])-itemAcc(S.items[b.ru]))}
+function mark(w,ok,t,extra){
+  const T=today();let s=S.items[w.ru]||{b:0,due:T,up:0,bad:0};
+  s.h=((s.h||"")+(ok?"1":"0")).slice(-8);
+  if(t){const k="t_"+t;s[k]=((s[k]||"")+(ok?"1":"0")).slice(-6)}
+  logA(w.ru,t||"listen",ok,extra);
+  stats.tot++;S.todayN++;
+  if(ok){chime();stats.ok++;gain+=10;if(s.up!==T){s.b=Math.min(6,s.b+1);s.up=T}s.due=T+INT[s.b]}
+  else{s.b=0;s.due=T;s.bad=(s.bad||0)+1}
+  S.items[w.ru]=s;prog();
+}
+function requeue(c){if(!c.rq){Q.splice(Math.min(Q.length,qi+3),0,Object.assign({},c,{rq:1}))}}
+
+function show(){
+  clearTimeout(winT);$("win").classList.remove("on");scoreHook=null;stopDict();tries=0;cardT=Date.now();$("footMic").innerHTML="";footMode("");prog();const n=$("next");n.disabled=true;n.textContent="המשך";advance=null;
+  if(qi>=Q.length){const pend=U.findIndex((u,i)=>uStat(units()[i]).done&&(!S.dlg[i]||(S.dlgR[i]&&S.dlgR[i].last===0&&S.dlgR[i].day<today())));if(pend>=0&&!Q.some(x=>x.t==="dlg"))Q.push({t:"dlg",u:pend,fresh:1});else return finish()}
+  const c=Q[qi],w=c.w,el=$("card");
+  const nx=()=>{qi++;show()};
+  if(c.t==="dlg"){
+    const d=D[c.u],opts=shuf(d.a);
+    el.innerHTML=`<p class="kind">${c.fresh?"סיימת תחנה! שיחה קצרה":"שיחה"}: ${esc(U[c.u].n)}</p><p class="q">${esc(d.q)}</p>
+    <button class="bigplay" id="bp" aria-label="השמע את השיחה">${PLAY}</button><div class="tools"><button class="chip" id="slowd">🐢 לאט</button></div>
+    <div class="dl">${d.l.map((l,i)=>`<button class="ln ${i%2?"b":"a"}" data-say="${esc(l[0])}"><span class="tr">${trH(l[1])}</span><span class="ru">${esc(l[0])}</span><span class="lhe">${esc(l[2])}</span></button>`).join("")}</div>
+    <div class="opts">${opts.map(o=>`<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
+    const bp=$("bp");bp.onclick=()=>playDialog(d.l,bp);
+    $("slowd").onclick=()=>{const r=S.rate;S.rate=Math.max(.7,r-.2);playDialog(d.l,bp);S.rate=r};
+    el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+      if(advance)return;const ok=b.dataset.o===d.a[0];
+      el.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.dataset.o===d.a[0])x.classList.add("ok")});
+      if(!ok)b.classList.add("no");else{chime();gain+=20}
+      {const r=S.dlgR[c.u]||(S.dlgR[c.u]={ok:0,n:0});r.n++;if(ok)r.ok++;r.last=ok?1:0;r.day=today()}logA("dlg:"+c.u,"dlg",ok);
+      S.dlg[c.u]=1;el.querySelector(".dl").classList.add("show");prog();
+      ready(nx,ok?"יפה! הבנת שיחה ברוסית 👏":"המשך (עכשיו רואים את התרגום)");
+    });
+    return;
+  }
+  if(c.t==="intro"){
+    el.innerHTML=`<p class="kind">מילה חדשה</p>
+    <div class="fcard"><button class="bigplay" id="bp" aria-label="השמע">${PLAY}</button>
+    <p class="big-tr">${trH(w.tr)}</p><p class="mean">${esc(w.he)}</p><p class="ru" style="text-align:center">${esc(w.ru)}</p></div>
+    <div class="tools"><button class="chip" id="slow">🐢 לאט</button><button class="chip" id="again1">🔁 שוב</button>${chainUI(w)}</div><div class="chn"></div>
+    ${micUI()}`;
+    $("again1").onclick=()=>say(w.ru,false,$("bp"));
+    wire(w,"new");S.items[w.ru]=S.items[w.ru]||{b:0,due:today(),up:0,bad:0};gain+=5;
+    ready(nx,"הבנתי");if(dict)footMode("mic");
+    scoreHook=sc=>{footMode("next");if(sc>=.9){celebrate(sc>=.97?"מושלם!":"מעולה!",Math.round(sc*100)+"% · ממשיכים לבד…",nx)}};
+    return;
+  }
+  if(c.t==="listen"){
+    const pool=shuf([...new Set(all().filter(x=>x.ru!==w.ru&&x.he!==w.he).map(x=>x.he))]);
+    const same=all().filter(x=>x.u===w.u&&x.ru!==w.ru&&x.he!==w.he).map(x=>x.he);
+    const opts=shuf([w.he,...[...new Set(shuf(same).concat(pool))].slice(0,3)]);
+    el.innerHTML=`<p class="kind">${c.nw?"זוכר?":c.weak?"מחזקים: עוד פעם את זו":"הקשב"}</p><p class="q">לחץ על הרמקול. מה שמעת?</p><button class="bigplay" id="bp" aria-label="השמע שוב">${PLAY}</button>
+    <div class="tools"><button class="chip" id="slow">🐢 לאט</button></div>
+    <div class="opts">${opts.map(o=>`<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div><div id="rev"></div>`;
+    wire(w,true);
+    el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+      if(advance)return;const ok=b.dataset.o===w.he;
+      el.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.dataset.o===w.he)x.classList.add("ok")});
+      if(!ok){b.classList.add("no");requeue(c)}
+      mark(w,ok,"listen");
+      $("rev").innerHTML=`<p class="big-tr">${trH(w.tr)}</p><p class="ru" style="text-align:center">${esc(w.ru)}</p><div class="tools">${chainUI(w)}</div><div class="chn"></div>`;
+      ready(nx,ok?"נכון! המשך":"המשך (המילה תחזור עוד רגע)");
+      if(ok)celebrate("נכון! 👏",w.he,nx,2500);
+      $("rev").scrollIntoView({block:"nearest",behavior:"smooth"});
+    });
+    return;
+  }
+  /* speak */
+  el.innerHTML=`<p class="kind">${c.nw?"עכשיו אתה, מהזיכרון":c.weak?"מחזקים: עוד פעם את זו":"עכשיו אתה"}</p><p class="q">איך אומרים ברוסית:<br>"${esc(w.he)}"?</p>
+  <div class="tools"><button class="chip" id="heq">🔈 שמע את השאלה</button></div>
+  <p class="note" style="text-align:center">נסה להיזכר ולהגיד בקול, גם אם לא בטוח. אחר כך תשמע את התשובה.</p>
+  ${micUI()}<div id="rev"></div>
+  ${dict?'<p class="note" style="text-align:center;margin:14px 0 4px">בלי מיקרופון? סמן בעצמך:</p>':""}
+  <div class="self${dict?" small":""}" id="selfB"><button class="opt" data-g="0">עוד לא</button><button class="opt" data-g="1">כמעט</button><button class="opt" data-g="2">ידעתי!</button></div>`;
+  if(dict)footMode("mic");
+  const reveal=()=>{if($("rev").dataset.on)return;$("rev").dataset.on=1;$("rev").innerHTML=`<button class="bigplay" id="bp" aria-label="השמע">${PLAY}</button><p class="big-tr">${trH(w.tr)}</p><p class="ru" style="text-align:center">${esc(w.ru)}</p><div class="tools"><button class="chip" id="slow2">🐢 לאט</button>${chainUI(w)}</div><div class="chn"></div>`;$("slow2").onclick=()=>say(w.ru,true,$("bp"));$("bp").onclick=()=>say(w.ru,false,$("bp"))};
+  wire(w,false,reveal);
+  const hq="איך אומרים "+w.he.split(" / ")[0].replace(/[?.!]/g,"")+"?";$("heq").onclick=()=>sayHe(hq);
+  /* the microphone decides the grade; the buttons stay as a small backup */
+  scoreHook=sc=>{if(advance)return;const g=sc>=.75?2:sc>=.45?1:0;
+    if(g===0&&tries<2)return;
+    mark(w,g>0,"speak",{g,mic:1});if(g===0)requeue(c);
+    el.querySelectorAll("[data-g]").forEach(x=>x.disabled=true);el.querySelector('[data-g="'+g+'"]').classList.add(g?"ok":"no");
+    ready(nx);footMode("next");if(sc>=.9){celebrate(sc>=.97?"מושלם!":"מעולה!",Math.round(sc*100)+"% · ממשיכים לבד…",nx)}};
+  el.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{if(advance)return;reveal();const g=+b.dataset.g;mark(w,g>0,"speak",{g});if(g===0)requeue(c);el.querySelectorAll("[data-g]").forEach(x=>x.disabled=true);b.classList.add(g?"ok":"no");ready(nx);footMode("next")});
+}
+function chainUI(w){return w.ru.trim().split(/\s+/).length>1?`<button class="chip" data-chain="${esc(w.ru)}">🧩 לפרק</button>`:""}
+let chainRu="",chainK=0;
+function chain(btn){
+  const w=all().find(x=>x.ru===btn.dataset.chain);if(!w)return;
+  const ws=w.ru.trim().split(/\s+/),ts=w.tr.trim().split(/\s+/);
+  if(chainRu!==w.ru||chainK>=ws.length){chainRu=w.ru;chainK=0}
+  chainK++;const part=ws.slice(-chainK).join(" "),tpart=ts.length===ws.length?ts.slice(-chainK).join(" "):"";
+  btn.textContent="🧩 "+chainK+"/"+ws.length+(chainK<ws.length?" ← עוד":" ✓");
+  const box=btn.closest(".tools").nextElementSibling;
+  if(box&&box.classList.contains("chn"))box.innerHTML=`<p class="big-tr" style="font-size:22px">${trH(tpart)}</p><p class="note" style="text-align:center">${chainK<ws.length?"תחזור אחריי, ואז לחץ שוב על 🧩":"זה כל המשפט. תגיד אותו שלם!"}</p>`;
+  say(part.replace(/[,.!?…]+$/,""),true);
+}
+function micUI(){if(!dict)return `<p class="note" style="text-align:center">🎙 ההקלטה לא זמינה כאן. ${chromeA("פתח בכרום כדי להקליט")}, או תגיד בקול ותבחר בעצמך איך הלך.</p>`;
+  $("footMic").innerHTML=`<button class="mic" id="mic">${MIC}<span>הקלט אותי</span></button>`;
+  return `<div id="fb"></div>`}
+function wire(w,auto,onHeard){
+  const bp=$("bp");if(bp){bp.onclick=()=>say(w.ru,false,bp);}
+  const sl=$("slow");if(sl)sl.onclick=()=>say(w.ru,true,bp);
+  const m=$("mic");if(m)m.onclick=()=>toggleRec(w,onHeard);
+}
+
+/* dictation + scoring
+   The microphone is opened once (at the start of a lesson, from that tap) and kept open; "record" only marks
+   which words belong to this answer, so recording starts instantly. Words heard outside a recording are ignored. */
+let ignoreIdle=false,askOpening=false,dictOpen=false,dictReady=false,capture=false,dmode="ru",parts=[];
+let heard="",part="",recT=0,curW=null,curCb=null,tries=0,scoreHook=null;
+const dedupe=t=>t.split(/\s+/).filter((x,i,a)=>x&&x.toLowerCase()!==(a[i-1]||"").toLowerCase()).join(" ");
+const ruLang=()=>S.ruOff?null:"ru";
+function openDict(lang){
+  if(!dict)return Promise.reject({code:"unavailable"});
+  if(dictOpen)return Promise.resolve();
+  dictOpen=true;dictReady=false;dmode=askOpening?"ask":"ru";askOpening=false;
+  return dict.start(lang?{language:lang}:{}).then(()=>{dictReady=true;micReadyUI()},e=>{dictOpen=false;dictReady=false;throw e});
+}
+function closeDict(){capture=false;clearTimeout(recT);clearTimeout(silT);if(dict&&dictOpen){dict.stop().catch(()=>{})}dictOpen=false;dictReady=false}
+function cancelCapture(){if(SOLO)stopSelfRec();capture=false;clearTimeout(recT);clearTimeout(silT)}
+function stopDict(){cancelCapture()}
+let waveT=0,silT=0;
+const WAVE="M0 20 Q12.5 2 25 20"+" T"+[...Array(31)].map((_,i)=>(50+i*25)+" 20").join(" T");
+/* auto-stop: once words were heard, 1 s with no new words ends the answer */
+function silence(){clearTimeout(silT);silT=setTimeout(endCapture,1000)}
+function micReadyUI(){if(!capture)return;const w=$("wave"),l=$("lst");if(w)w.classList.remove("wait");if(l&&!heard.trim()&&!part)l.textContent=S.ruOff?"דבר עכשיו 🎙":"דבר עכשיו, ברוסית 🎙";try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}
+function liveBox(){const fb=$("fb");if(!fb)return;
+  if(!$("live")){fb.innerHTML='<div class="fb listen"><div class="wave wait" id="wave"><svg viewBox="0 0 800 40" preserveAspectRatio="none" aria-hidden="true"><g><path d="'+WAVE+'"/></g></svg></div><span class="note" id="lst">רגע… מכין את המיקרופון</span><button class="stopx" id="stopx" aria-label="עצור">■</button><div class="live" id="live"></div></div>';$("stopx").onclick=endCapture}
+  const txt=dedupe(heard+" "+part);const lv=$("live");if(lv.textContent!==txt){lv.textContent=txt;if(txt){const w=$("wave");w.classList.remove("wait");w.classList.add("hot");$("lst").textContent="שומע אותך ✓";clearTimeout(waveT);waveT=setTimeout(()=>w.classList.remove("hot"),700)}}
+}
+function micErr(e){const fb=$("fb");capture=false;setMic(false);
+  if(e&&e.code==="unavailable"&&!S.ruOff&&dict){S.ruOff=1;save();if(fb)fb.innerHTML='<div class="fb">זיהוי ברוסית לא זמין כאן, עברתי לזיהוי רגיל. לחץ שוב על "הקלט אותי".</div>';return}
+  if(e&&e.code==="not_granted"){dict=null;$("footMic").innerHTML="";if(fb)fb.innerHTML='<div class="fb">המיקרופון כבוי לאפליקציה הזו. אפשר להמשיך בלעדיו ולבחור בעצמך איך הלך. כדי להפעיל אותו: אשר גישה למיקרופון לדף הזה ופתח אותו מחדש.</div>';return}
+  if(e&&e.code==="rate_limited"){if(fb)fb.innerHTML='<div class="fb">המיקרופון עסוק לרגע. לחץ שוב בעוד כמה שניות.</div>';return}
+  if(fb)fb.innerHTML='<div class="fb">המיקרופון לא נפתח הפעם. לחץ שוב על "הקלט אותי".</div>'}
+function toggleRec(w,cb){
+  if(capture){endCapture();return}
+  heard="";part="";parts=[];curW=w;curCb=cb;capture=true;setMic(true);liveBox();
+  if(SOLO)startSelfRec();
+  if(!dictOpen)openDict(ruLang()).catch(micErr);else if(dictReady)micReadyUI();
+  clearTimeout(recT);recT=setTimeout(endCapture,10000);
+}
+function endCapture(){if(!capture)return;capture=false;clearTimeout(recT);clearTimeout(silT);if(SOLO){stopSelfRec();if(dictOpen&&dmode==="ru")dict.stop().catch(()=>{})}onHeardDone()}
+function setMic(on){const m=$("mic");if(!m)return;m.classList.toggle("rec",on);m.querySelector("span").textContent=on?"מקשיב… לחץ לעצירה":"הקלט אותי"}
+/* sound-based matching: the recognizer may write Russian, English or Hebrew letters, so everything is turned into one rough sound key */
+const LAT={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"io",ж:"zh",з:"z",и:"i",й:"i",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"h",ц:"ts",ч:"ch",ш:"sh",щ:"sh",ъ:"",ы:"i",ь:"",э:"e",ю:"iu",я:"ia"};
+const HEB={"א":"a","ב":"v","ג":"g","ד":"d","ה":"a","ו":"u","ז":"z","ח":"h","ט":"t","י":"i","כ":"k","ך":"h","ל":"l","מ":"m","ם":"m","נ":"n","ן":"n","ס":"s","ע":"a","פ":"p","ף":"f","צ":"ts","ץ":"ts","ק":"k","ר":"r","ש":"sh","ת":"t"};
+const norm=s=>s.toLowerCase().replace(/[֑-ׇ]/g,"").replace(/[^a-zа-яёא-ת' ]/g,"").replace(/\s+/g," ").trim();
+function key(x){
+  let t=norm(x).replace(/צ'|צ׳|ץ'/g,"ch").replace(/ז'|ז׳/g,"zh").replace(/ג'|ג׳/g,"dzh").replace(/'/g,"");
+  t=[...t].map(c=>LAT[c]??HEB[c]??c).join("");
+  t=t.replace(/tch/g,"ch").replace(/igh/g,"i").replace(/^kn|^wr/g,m=>m[1]).replace(/ph/g,"f").replace(/ck/g,"k").replace(/qu/g,"kv").replace(/x/g,"ks").replace(/c(?=[eiy])/g,"s").replace(/c(?!h)/g,"k").replace(/th/g,"d").replace(/w/g,"v").replace(/j/g,"dzh").replace(/kh/g,"h");
+  t=t.replace(/o/g,"a").replace(/[eyi]/g,"i").replace(/ /g,"").replace(/(.)\1+/g,"$1");
+  return t;
+}
+/* Russian letters to Hebrew letters with niqqud, so the person can read what was heard */
+function ruHe(t){
+  const C={б:"בּ",в:"ו",г:"ג",д:"ד",ж:"ז'",з:"ז",й:"י",к:"ק",л:"ל",м:"מ",н:"נ",п:"פּ",р:"ר",с:"ס",т:"ט",ф:"פ",х:"ח",ц:"צ",ч:"צ'",ш:"שׁ",щ:"שׁ"};
+  const V={а:"ָ",о:"וֹ",у:"וּ",ы:"ִי",и:"ִי",э:"ֶ",е:"ְיֶ",ё:"ְיוֹ",ю:"ְיוּ",я:"ְיָ"},S0={а:"אָ",о:"אוֹ",у:"אוּ",ы:"אִי",и:"אִי",э:"אֶ",е:"יֶ",ё:"יוֹ",ю:"יוּ",я:"יָ"};
+  const FIN={"מ":"ם","נ":"ן","צ":"ץ","פ":"ף"};
+  return t.toLowerCase().replace(/([ое])го(?=[^а-яё]|$)/g,"$1во").replace(/^что(?=[^а-яё]|$)/,"што").split(/(\s+)/).map(wd=>{let o="",prevC=false;
+    for(const ch of wd){if(C[ch]){o+=C[ch];prevC=true}else if(V[ch]){if(prevC&&o.endsWith("'")){const PL={е:"ֶ",я:"ָ",ю:"וּ",ё:"וֹ"};const mk=PL[ch]||V[ch];o=o.slice(0,-1)+(mk.length===1?mk+"'":"'"+mk)}else o+=prevC?V[ch]:S0[ch];prevC=false}else if(ch==="ь"||ch==="ъ"){o+=ch==="ь"?"'":"";}else{o+=ch;prevC=false}}
+    o=o.replace(/\u05B8$/,"\u05B8ה").replace(/\u05B8'$/,"\u05B8'ה");
+    return o.replace(/([מנצפ])([^\u05B0-\u05C7\u05D0-\u05EA']*)$/,(m,a,b)=>FIN[a]+b);
+  }).join("");
+}
+const skel=k=>k.replace(/[aiu]/g,"");
+function lev(a,b){const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
+const sim=(a,b)=>!a||!b?0:1-lev(a,b)/Math.max(a.length,b.length);
+const ksim=(a,b)=>{const x=key(a),y=key(b);return Math.max(sim(x,y),.9*sim(skel(x),skel(y))*(skel(y).length?1:0))};
+/* common ways the recognizer writes short words */
+const ALT={"да":["the","duh","dah","da","that","dar","דה","דא","דע"],"нет":["night","knit","net","nyet","nate","neat","nit","ניט","נייט","נט","נאט"],"я":["ya","yeah","yah","yes","יה","יא"],"ты":["tea","tee","ti","t","טי","תי"],"мы":["me","mi","mee","מי"],"он":["on","own","oh","און","אן"],"три":["tree","three","tri","טרי"],"чай":["chai","chi","shy","tchai","צ'אי","צאי","צ'יי"],"дом":["dome","doom","dom","דום"],"там":["tom","tam","tum","תם","טם","טאם"],"рад":["rat","rot","rad","red","רד","ראד"],"сын":["seen","sin","scene","sean","סין"],"пять":["pat","pet","piat","pyat","פיאט","פיט"],"два":["dva","the va","דבה","דווה"],"кто?":["kto","k toe","קטו"],"что?":["shto","shtoh","what","שטו"],"где?":["gde","g day","גדה","גדייה"],"брат":["brat","brought","bratt","ברט","בראט"],"друг":["drug","droog","דרוג","דרוק"],"хлеб":["hleb","klep","חלב","חלפ"],"пока":["poka","pokka","pocket","poke a","פוקה","פקה"],"привет":["privet","pre vet","privyet","פריווט","פריוויט"],"спасибо":["spasibo","spa see bo","ספסיבו","ספסיבה"]};
+function score(w,t){
+  const h=norm(t);if(!h)return 0;
+  const alts=ALT[w.ru.toLowerCase()];
+  if(alts){const hw=" "+h+" ";if(alts.some(a=>hw.includes(" "+norm(a)+" ")))return .85}
+  const tg=w.ru,hw=h.split(" "),n=Math.max(1,norm(tg).split(" ").length);let best=ksim(h,tg);
+  for(let i=0;i<hw.length;i++)for(let m=Math.max(1,n-1);m<=n+1&&i+m<=hw.length;m++)best=Math.max(best,ksim(hw.slice(i,i+m).join(" "),tg));
+  if(key(tg).length<=3)best=best**1.5; /* short words must match closely */
+  return Math.min(1,best);
+}
+function weakWord(w,t){
+  const hw=norm(t).split(" "),tw=w.ru.replace(/[,.!?…]/g,"").split(/\s+/),trw=w.tr.split(/\s+/);
+  if(tw.length<2)return null;let low=1,idx=-1;
+  tw.forEach((x,i)=>{const b=Math.max(0,...hw.map(y=>ksim(y,x)));if(b<low){low=b;idx=i}});
+  return low<.6&&trw.length===tw.length?trw[idx]:null;
+}
+function onHeardDone(){
+  setMic(false);clearTimeout(recT);clearTimeout(silT);const fb=$("fb");if(!fb||!curW)return;
+  heard=dedupe(heard+" "+part);part="";tries++;
+  if(!heard.trim()){fb.innerHTML='<div class="fb">לא שמעתי טוב, אפשר שוב? קצת יותר קרוב לטלפון, ולהתחיל לדבר שנייה אחרי הלחיצה.</div>';return}
+  /* coaching score: 75% the final words, 25% how clearly it was understood along the way (its live guesses) */
+  const match=score(curW,heard),tk=key(curW.ru);
+  const clar=parts.length?parts.map(p=>{const k=key(p);return k?sim(k,tk.slice(0,Math.max(k.length,1))):1}).reduce((a,b)=>a+b,0)/parts.length:match;
+  const w=curW,sc=Math.round((match*.75+Math.min(clar,match)*.25)*100)/100,stress=(w.tr.match(/\[([^\]]*)\]/g)||[]).map(x=>x.slice(1,-1)).join(", ");
+  const cyr=/[а-яё]/i.test(heard);
+  setTimeout(()=>{const f=$("fb");if(f)f.scrollIntoView({block:"nearest",behavior:"smooth"})},50);
+  fb.innerHTML=`<div class="fb"><span class="note">זה מה שזיהיתי שאמרת:</span>${cyr?`<div class="heardhe" style="font-size:24px">${esc(ruHe(heard))}</div>`:""}<div class="live">${esc(heard)}</div>${SOLO&&recReady?'<span class="note">🔊 משמיע לך את ההקלטה שלך…</span>':cyr?'<span class="note">🔊 משמיע לך את זה…</span>':""}</div>`;
+  const mine=SOLO&&playMine();if(!mine&&cyr)say(heard);
+  const show=()=>{if(curW!==w||!$("fb"))return;
+    const [c,t]=sc>=.75?["good","מעולה!"]:sc>=.45?["mid","כמעט!"]:["low",tries>=2?"זה בסדר, נחזור לזה":"בוא ננסה שוב"];
+    const ww=sc<.9?weakWord(w,heard):null;
+    $("fb").innerHTML=`<div class="fb ${c}"><b>${t}</b> <span>${Math.round(sc*100)}%</span><br><span class="note">זיהיתי:</span> <b class="heardhe">${cyr?esc(ruHe(heard)):""}</b> <span class="ru">${esc(heard)}</span>${ww?`<br><span class="note">כדאי לחזק את: <b>${trH(ww)}</b></span>`:sc<.9?`<br><span class="note">לדיוק: הדגש על <b>${esc(stress)}</b></span>`:""}<br><button class="chip" id="again" style="margin-top:8px">🔁 לשמוע את הנכון</button>${SOLO&&recUrl?' <button class="chip" id="mineB" style="margin-top:8px">🎧 ההקלטה שלי</button>':""}</div>`;
+    if($("mineB"))$("mineB").onclick=()=>new Audio(recUrl).play().catch(()=>{});
+    $("again").onclick=()=>say(w.ru,true);
+    if(sc>=.75){gain+=3;prog();chime()}
+    $("fb").scrollIntoView({block:"nearest",behavior:"smooth"});
+    if(scoreHook)scoreHook(sc);
+  };
+  setTimeout(show,(SOLO&&recReady)?2600:cyr?Math.min(3500,900+heard.length*70):300);
+  {const it=S.items[w.ru];if(it){it.mic=Math.round(((it.mic??sc*100)*2+sc*100)/3)}const ty=S.types.mic||(S.types.mic={ok:0,n:0,sum:0});ty.n++;ty.sum=(ty.sum||0)+Math.round(sc*100);if(sc>=.75)ty.ok++;LOG.push({ru:w.ru,t:"mic",ok:sc>=.75?1:0,sc:Math.round(sc*100),at:Date.now()})}
+  if(curCb)curCb();
+}
+
+function finish(){
+  const T=today();
+  let free=false;if(S.lastDay!==T){const gap=T-S.lastDay;if(gap===1)S.streak++;else if(gap===2&&S.freeDay<T-7){S.streak++;S.freeDay=T-1;free=true}else S.streak=1;S.lastDay=T}
+  closeDict();S.xp+=gain;flushLog();save();
+  const min=Math.max(1,Math.round((Date.now()-T0)/60000)),op=unlocked(),cur=op.filter(i=>i<U.length).pop();
+  $("pbar").style.width="100%";
+  $("card").innerHTML=`<div class="done"><svg class="train" viewBox="0 0 160 70"><rect x="8" y="10" width="144" height="44" rx="14" fill="#2f6fde"/><rect x="22" y="20" width="26" height="16" rx="4" fill="#fff"/><rect x="56" y="20" width="26" height="16" rx="4" fill="#fff"/><rect x="90" y="20" width="26" height="16" rx="4" fill="#fff"/><path d="M124 20h16a6 6 0 0 1 6 6v10h-22z" fill="#ffc83d"/><circle cx="40" cy="58" r="8" fill="#15172a"/><circle cx="120" cy="58" r="8" fill="#15172a"/></svg>
+  <div class="n">+${gain}</div><p class="mean">סיימת להיום 👏</p><p>${stats.ok} מתוך ${stats.tot} נכונות · ${min} דק'</p><p>🔥 ${S.streak} ימים ברצף${free?" (אתמול נחשב יום חופש, הרצף נשמר)":""}</p><p class="note">התחנה שלך עכשיו: ${esc(U[cur].n)}</p></div>`;
+  ready(()=>{$("ses").classList.remove("on");render()},"תודה! 👍");
+}
+
+render();
+if(!S.onb&&!S.sess.length)setTimeout(()=>onboard(0),300);
+/* ---------- standalone version ---------- */
+function webDict(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  let rec=null,err=null,state="idle";const hP=[],hF=[],hS=[];const emit=(a,x)=>a.forEach(f=>{try{f(x)}catch(e){}});
+  return{
+    start(o){const L=o&&o.language;err=null;
+      rec=new SR();rec.lang=L==="he"?"he-IL":L==="ru"?"ru-RU":(S.ruOff?"he-IL":"ru-RU");rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
+      rec.onaudiostart=()=>{state="listening";emit(hS,{state})};
+      rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)emit(hF,{text:" "+r[0].transcript.trim()});else interim+=r[0].transcript}emit(hP,{text:interim.trim()})};
+      rec.onerror=e=>{err=e.error};
+      rec.onend=()=>{state="idle";emit(hS,{state,reason:err==="not-allowed"||err==="service-not-allowed"?"not_granted":err&&err!=="no-speech"&&err!=="aborted"?"upstream_error":"stopped"})};
+      state="starting";emit(hS,{state});
+      return new Promise((res,rej)=>{try{rec.start()}catch(e){rej({code:"upstream_error"});return}
+        const t=setInterval(()=>{if(state==="listening"){clearInterval(t);res()}else if(state==="idle"){clearInterval(t);rej({code:err==="not-allowed"?"not_granted":"upstream_error"})}},40)})},
+    stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()},
+    onPartial:f=>hP.push(f),onFinal:f=>hF.push(f),onState:f=>hS.push(f)};
+}
+/* your own voice: record it alongside recognition, draw the real level, play it back */
+let mrec=null,mstream=null,actx=null,anl=null,rafId=0,recUrl=null,recReady=null;
+function startSelfRec(){
+  recUrl=null;recReady=null;if(S.selfRec===false||!navigator.mediaDevices)return;
+  recReady=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{
+    mstream=st;const chunks=[];const mr=new MediaRecorder(st);mrec=mr;mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+    const done=new Promise(r=>{mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());r(chunks.length?URL.createObjectURL(new Blob(chunks,{type:mr.mimeType})):null)}});
+    mr.start();
+    try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const src=actx.createMediaStreamSource(st);anl=actx.createAnalyser();anl.fftSize=512;src.connect(anl);drawLevel()}catch(e){}
+    return done;
+  }).catch(()=>null);
+}
+function drawLevel(){const buf=new Uint8Array(anl.fftSize);const loop=()=>{if(!anl)return;anl.getByteTimeDomainData(buf);let sum=0;for(const v of buf){const x=(v-128)/128;sum+=x*x}
+  const lvl=Math.min(1,Math.sqrt(sum/buf.length)*6),g=document.querySelector("#wave g"),w=$("wave");
+  if(g&&w){w.classList.remove("wait");g.style.transform="scaleY("+(.04+lvl*1.1).toFixed(3)+")";w.classList.toggle("hot",lvl>.08)}rafId=requestAnimationFrame(loop)};loop()}
+function stopSelfRec(){cancelAnimationFrame(rafId);anl=null;try{mrec&&mrec.state!=="inactive"&&mrec.stop()}catch(e){}mrec=null}
+function playMine(){if(!recReady)return false;recReady.then(u=>{if(u){recUrl=u;new Audio(u).play().catch(()=>{})}});return true}
+function soloInit(){
+  $("chromeBar").hidden=true;S.warm=false;const wl=$("optWarm");if(wl)wl.closest("label").hidden=true;
+  const sr=$("optSelfRec");if(sr)sr.closest("label").hidden=false;
+  dict=webDict();if(dict){$("askMic").hidden=false;wireDict(dict)}
+  if(!dict)toast("<b>המיקרופון לא נתמך בדפדפן הזה.</b><br>פתח את הקישור בכרום.");
+  const lk=(r,h,x)=>{const l=document.createElement("link");l.rel=r;l.href=h;if(x)l.sizes=x;document.head.appendChild(l)};lk("manifest","manifest.webmanifest");lk("apple-touch-icon","icon-192.png");
+  const tc=document.createElement("meta");tc.name="theme-color";tc.content="#2f6fde";document.head.appendChild(tc);
+  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+  if(location.hash==="#start")setTimeout(()=>$("start").click(),300);
+  trDirUI();
+}
+function wireDict(d){
+    d.onPartial(({text})=>{if(dmode==="ask"){askPartial(text);return}if(capture){part=text;if(text)parts.push(heard+" "+text);liveBox();silence()}});
+    d.onFinal(({text})=>{if(dmode==="ask"){askFinal(text);return}if(capture){heard+=" "+text;part="";liveBox();silence()}});
+    d.onState(({state,reason})=>{
+      if(state==="listening"){dictReady=true;micReadyUI();askReadyUI()}
+      if(state==="idle"&&ignoreIdle){ignoreIdle=false;return}
+      if(state==="idle"){const wasRu=dmode==="ru";dictOpen=false;dictReady=false;
+        if(reason==="unavailable"&&wasRu&&!S.ruOff){S.ruOff=1;save()}
+        if(dmode==="ask"){askDone();return}
+        if(capture)endCapture()}
+    });
+}
+/* platform capabilities, lit up when they arrive */
+if(SOLO)soloInit();
+if(window.claude&&claude.use){
+  claude.use("tts").then(t=>{if(t){tts=t;try{t.onState(({state})=>{ttsState=state;if(state==="speaking"&&ttsWatch)ttsWatch()})}catch(e){}renderSettings()}}).catch(()=>{});
+  let dictKnown=false;const showChrome=()=>{if(!dict)$("chromeBar").hidden=false};
+  setTimeout(()=>{if(!dictKnown)showChrome()},8000);
+  claude.use("dictation").then(d=>{dictKnown=true;if(!d){showChrome();return}dict=d;$("chromeBar").hidden=true;$("askMic").hidden=false;
+    wireDict(d);
+  }).catch(()=>{});
+  claude.use("sample").then(s=>{if(s)sample=s;else $("askNote").textContent="מחפש במילים של האפליקציה."}).catch(()=>{});
+  Promise.all([claude.use("db"),claude.use("user")]).then(async([d,u])=>{
+    if(!d||!u)return;db=d;const id=await u.id();if(!id)return;
+    docRef=db.collection("data/users/"+id).doc("progress");sessRef=db.collection("data/users/"+id+"/lists/sessions");
+    const to=setTimeout(()=>{},10000);
+    try{const snap=await docRef.get();clearTimeout(to);
+      if(snap.exists){const x=snap.data();if(x&&x.updated>(S.updated||0)){S=Object.assign(S,JSON.parse(x.json));try{localStorage.setItem(KEY,x.json)}catch(e){}render()}}
+      else if(snap.metadata&&snap.metadata.fromCache)return;
+      dbReady=true;if(S.updated)push();
+    }catch(e){}
+  }).catch(()=>{});
+}
+}
+</script>
+</body>
+</html>
