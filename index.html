@@ -228,6 +228,14 @@ details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:cen
     <div class="set" id="voices"></div>
     <p class="note" id="voiceNote"></p>
     <button class="btn ghost" id="replayOnb" style="margin-top:10px">❔ איך זה עובד (הסבר קצר)</button>
+    <div id="cset" hidden>
+    <p class="mh">מתרגם חכם (Claude)</p>
+    <p class="note" style="margin:0" id="cnote"></p>
+    <input id="ckey" type="password" dir="ltr" autocomplete="off" placeholder="sk-ant-..." style="width:100%;box-sizing:border-box;margin-top:8px;padding:12px;border:1.5px solid #c9d8f5;border-radius:12px;font-size:16px">
+    <div class="set" id="cmods" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="csave">💾 שמור ובדוק</button><button class="btn ghost" id="cdel">מחק מפתח</button></div>
+    <p class="note" id="cmsg"></p>
+    </div>
     <p class="mh">העברת התקדמות</p>
     <p class="note" style="margin:0">כדי להמשיך מאותה נקודה באפליקציה השנייה: "העתק התקדמות" כאן, ובשנייה "הדבק התקדמות".</p>
     <div class="row" style="margin-top:8px"><button class="btn" id="expP">📋 העתק התקדמות</button><button class="btn ghost" id="impP">📥 הדבק התקדמות</button></div>
@@ -415,7 +423,7 @@ function renderMe(T){
   ${dl?`<p class="mh">שיחות</p><p class="note" style="margin:0">${esc(dl)}</p>`:""}
   <p class="note">● הצלחה ○ עוד לא, בניסיונות האחרונים. סך הכול ${S.sess.length} תרגולים.</p>`;
 }
-function renderSettings(){
+function renderSettings(){renderC();
   $("rates").innerHTML=[[.7,"לאט"],[.85,"נינוח"],[1,"רגיל"]].map(([r,l])=>`<button class="chip ${S.rate==r?"on":""}" data-rate="${r}">${l}</button>`).join("");
   const vs=[["auto","אוטומטי"]].concat(SOLO?[["google","קול גוגל"]]:[],tts?[["airy","קול 1"],["buttery","קול 2"],["glassy","קול 3"],["rounded","קול 4"]]:[],hasSS?[["browser","קול המכשיר"]]:[]);
   $("voices").innerHTML=vs.map(([v,l])=>`<button class="chip ${S.voice===v?"on":""}" data-voice="${v}">${l}</button>`).join("");
@@ -432,6 +440,12 @@ document.addEventListener("click",e=>{
   const a=e.target.closest("[data-add]");if(a){addCustom(JSON.parse(a.dataset.add));a.textContent="נוסף ✓";a.disabled=true}
 });
 
+$("cmods").onclick=e=>{const b=e.target.closest("[data-cm]");if(b){S.cmodel=b.dataset.cm;save();renderC()}};
+$("cdel").onclick=()=>{try{localStorage.removeItem(CK)}catch(e){}renderC();$("cmsg").textContent="המפתח נמחק מהטלפון."};
+$("csave").onclick=async()=>{const k=$("ckey").value.trim()||ckey();if(!k){$("cmsg").textContent="קודם הדבק את המפתח בשדה.";return}
+  $("cmsg").textContent="בודק…";
+  try{const r=await claudeTr(trPrompt("תודה",false),k);if(!r||!r.ru)throw {code:"x"};localStorage.setItem(CK,k);renderC();$("cmsg").textContent="עובד ✓ \"תודה\" = "+r.ru}
+  catch(e){$("cmsg").textContent=CERR[e&&e.code]||CERR.x}};
 $("optSelfRec").onchange=e=>{S.selfRec=e.target.checked;save()};
 $("expP").onclick=()=>{const code="RUL1:"+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
   sheet(`<h3>ההתקדמות שלך</h3><p class="note">העתק את הקוד, ובאפליקציה השנייה פתח הגדרות ולחץ "הדבק התקדמות".</p><textarea id="expT" readonly style="width:100%;height:120px;font-size:12px;direction:ltr">${code}</textarea><div class="row"><button class="btn" id="expC">📋 העתק</button><button class="btn ghost" data-close>תודה! 👍</button></div>`);
@@ -465,6 +479,27 @@ async function freeTr(q,ru2he){
   if(!ru2he){const ru=await gtx(q,"he","ru");if(!ru)throw 0;return {ru,he:q,tr:""}}
   const ru=/[а-яё]/i.test(q)?q:await gtx(q,"auto","ru");const he=await gtx(ru,"ru","he");if(!he)throw 0;return {ru,he,tr:""};
 }
+/* the translator's request, shared by the Claude app and the standalone Claude key */
+function trPrompt(q,ru2he){return (ru2he?`A Hebrew speaker learning Russian heard a Russian word or phrase and wrote it the way they heard it. It may be in Cyrillic, in Latin letters or in Hebrew letters, and may be misspelled: "${q}". Work out the most likely modern spoken Russian word or phrase they heard and translate it into Hebrew.
+`:`Translate this Hebrew phrase into natural, modern, friendly spoken Russian (casual "ты" form unless it is clearly formal; how a young person in Moscow would really say it today): "${q}".
+`)+`The "tr" field is required and must be written in Hebrew letters with niqqud, never Latin. Return JSON only: {"ru":"Russian in Cyrillic","tr":"Hebrew-letter transliteration with niqqud, syllables split by hyphens, the stressed syllable wrapped in square brackets, e.g. סְפָּה-[סִי]-בָּה","he":"short Hebrew meaning","tip":"one short Hebrew sentence on usage or pronunciation, or empty"}`}
+/* standalone: Claude through Aviram's own API key, kept only on this phone (never in the progress code) */
+const CK="ruline.ckey";
+const CERR={bad_key:"המפתח לא נכון. העתק אותו שוב מהאתר של Claude, בלי רווחים.",billing:"החשבון ב-Claude עדיין בלי קרדיט. צריך לטעון סכום (אפשר 5$) ב-Billing.",rate_limited:"יותר מדי בקשות, נסה עוד דקה.",x:"לא הצלחתי להתחבר ל-Claude כרגע. בדוק אינטרנט ונסה שוב."};
+function ckey(){try{return localStorage.getItem(CK)||""}catch(e){return ""}}
+const CMODELS={best:["claude-opus-5-5","הכי טוב (Opus) · בערך סנט לתרגום"],eco:["claude-haiku-5-5","חסכוני (Haiku) · בערך 10 סנט לחודש"]};
+const TRS={type:"object",properties:{ru:{type:"string"},tr:{type:"string"},he:{type:"string"},tip:{type:"string"}},required:["ru","tr","he","tip"],additionalProperties:false};
+async function claudeTr(prompt,key){
+  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key||ckey(),"anthropic-version":"2026-10-21","anthropic-dangerous-direct-browser-access":"true"},
+    body:JSON.stringify({model:(CMODELS[S.cmodel]||CMODELS.best)[0],max_tokens:4000,output_config:{effort:"low",format:{type:"json_schema",schema:TRS}},messages:[{role:"user",content:prompt}]})});
+  if(!r.ok){const code=r.status===401?"bad_key":r.status===429?"rate_limited":r.status===400||r.status===402||r.status===403?"billing":"x";throw {code}}
+  const j=await r.json();if(j.stop_reason==="refusal")throw {code:"x"};
+  const t=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");return JSON.parse(t);
+}
+function renderC(){if(!SOLO)return;$("cset").hidden=false;const k=ckey();
+  $("cnote").textContent=k?"מחובר ✓ התרגומים עוברים דרך Claude, עם תעתיק בעברית וטיפ.":"בלי מפתח, המתרגם משתמש ב-Google Translate. כדי לקבל את Claude: הדבק כאן את המפתח שיצרת. הוא נשמר רק בטלפון הזה.";
+  $("ckey").value="";$("ckey").placeholder=k?"מפתח שמור ("+k.slice(0,10)+"…)":"sk-ant-...";
+  $("cmods").innerHTML=Object.entries(CMODELS).map(([id,[,l]])=>`<button class="chip ${(S.cmodel||"best")===id?"on":""}" data-cm="${id}">${l}</button>`).join("")}
 /* bottom sheet */
 function sheet(html){$("sbox").innerHTML=html;$("sheet").classList.add("on")}
 function closeSheet(){$("sheet").classList.remove("on")}
@@ -528,9 +563,8 @@ $("askF").addEventListener("submit",async e=>{
   if(!sample&&!SOLO){if(!hits.length)out.innerHTML='<p class="note">לא מצאתי במילים של האפליקציה. נסה מילה אחרת.</p>';return}
   const box=document.createElement("div");box.className="wd";box.innerHTML='<span></span><span class="note" style="margin:0">'+(SOLO?"מתרגם…":"שואל את Claude…")+'</span><span></span>';out.appendChild(box);
   try{
-    const r=SOLO?await freeTr(q,ru2he):await sample.json((ru2he?`A Hebrew speaker learning Russian heard a Russian word or phrase and wrote it the way they heard it. It may be in Cyrillic, in Latin letters or in Hebrew letters, and may be misspelled: "${q}". Work out the most likely modern spoken Russian word or phrase they heard and translate it into Hebrew.
-`:`Translate this Hebrew phrase into natural, modern, friendly spoken Russian (casual "ты" form unless it is clearly formal; how a young person in Moscow would really say it today): "${q}".
-`)+`The "tr" field is required and must be written in Hebrew letters with niqqud, never Latin. Return JSON only: {"ru":"Russian in Cyrillic","tr":"Hebrew-letter transliteration with niqqud, syllables split by hyphens, the stressed syllable wrapped in square brackets, e.g. סְפָּה-[סִי]-בָּה","he":"short Hebrew meaning","tip":"one short Hebrew sentence on usage or pronunciation, or empty"}`,{modelTier:"quick"});
+    const r=SOLO?(ckey()?await claudeTr(trPrompt(q,ru2he)):await freeTr(q,ru2he)):await sample.json(trPrompt(q,ru2he),{modelTier:"quick"});
+
     if(!r||!r.ru)throw 0;
     const ru=String(r.ru);let tr=String(r.tr||r.translit||r.transliteration||"").trim();
     if(!/[\u05d0-\u05ea]/.test(tr))tr=ruHe(ru); /* never leave it without Hebrew letters */
@@ -540,7 +574,7 @@ $("askF").addEventListener("submit",async e=>{
     box.innerHTML=`<p class="mean" style="margin:0">${esc(w.he)}</p><p class="trx">${trH(w.tr)}</p><p class="ru" style="text-align:center;font-size:17px;margin:0">${esc(w.ru)}</p>${r.tip?`<p class="note" style="text-align:center">${esc(r.tip)}</p>`:""}
     <div class="tools"><button class="play" data-say="${esc(w.ru)}" aria-label="השמע">${PLAY}</button><button class="chip" data-slow="${esc(w.ru)}">🐢 לאט</button>${w.ru.trim().includes(" ")?`<button class="chip" data-chain="${esc(w.ru)}">🧩 לפרק</button>`:""}<button class="btn y" data-add='${esc(JSON.stringify(w))}' ${known?"disabled":""}>${known?"כבר במילון":"➕ הוסף למילון"}</button></div><div class="chn"></div>`;
 
-  }catch(err){box.innerHTML='<span></span><span class="note" style="margin:0">'+(err&&err.code==="rate_limited"?"יותר מדי בקשות, נסה עוד דקה.":"לא הצלחתי לתרגם כרגע.")+'</span><span></span>'}
+  }catch(err){box.innerHTML='<span></span><span class="note" style="margin:0">'+(err&&CERR[err.code]&&err.code!=="x"?CERR[err.code]:"לא הצלחתי לתרגם כרגע.")+'</span><span></span>'}
 });
 function addCustom(w){if(all().find(x=>x.ru===w.ru))return;w.added=today();S.custom.push(w);save();render();renderDict()}
 
