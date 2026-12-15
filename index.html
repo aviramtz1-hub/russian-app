@@ -591,16 +591,17 @@ $("askF").addEventListener("submit",async e=>{
 
     if(!r||!r.ru)throw 0;
     const ru=String(r.ru);let tr=String(r.tr||r.translit||r.transliteration||"").trim();
-    if(!/[\u05d0-\u05ea]/.test(tr))tr=ruHe(ru); /* never leave it without Hebrew letters */
-    const w={ru,tr,he:String(r.he||q)};
+    let rough=false;if(!/[\u05d0-\u05ea]/.test(tr)){tr=ruHe(ru);rough=true} /* never leave it without Hebrew letters */
+    const w={ru,tr,he:String(r.he||q)};if(rough)w.trq=1;
     const known=!!all().find(x=>x.ru===w.ru);
     box.className="trres";
     box.innerHTML=`<p class="mean" style="margin:0">${esc(w.he)}</p><p class="trx">${trH(w.tr)}</p><p class="ru" style="text-align:center;font-size:17px;margin:0">${esc(w.ru)}</p>${r.tip?`<p class="note" style="text-align:center">${esc(r.tip)}</p>`:""}
     <div class="tools"><button class="play" data-say="${esc(w.ru)}" aria-label="השמע">${PLAY}</button><button class="chip" data-slow="${esc(w.ru)}">🐢 לאט</button>${w.ru.trim().includes(" ")?`<button class="chip" data-chain="${esc(w.ru)}">🧩 לפרק</button>`:""}<button class="btn y" data-add='${esc(JSON.stringify(w))}' ${known?"disabled":""}>${known?"כבר במילון":"➕ הוסף למילון"}</button></div><div class="chn"></div>`;
+    if(rough)betterTr(w.ru).then(t=>{if(!t)return;w.tr=t;delete w.trq;const x=box.querySelector(".trx");if(x)x.innerHTML=trH(t);const ad=box.querySelector("[data-add]");if(ad)ad.dataset.add=JSON.stringify(w)});
 
   }catch(err){box.innerHTML='<span></span><span class="note" style="margin:0">'+(err&&CERR[err.code]&&err.code!=="x"?CERR[err.code]:"לא הצלחתי לתרגם כרגע.")+'</span><span></span>'}
 });
-function addCustom(w){if(all().find(x=>x.ru===w.ru))return;w.added=today();S.custom.push(w);save();render();renderDict()}
+function addCustom(w){if(all().find(x=>x.ru===w.ru))return;w.added=today();S.custom.push(w);save();render();renderDict();if(w.trq)fixQueue()}
 
 /* session */
 let Q=[],qi=0,gain=0,stats={ok:0,tot:0},T0=0;
@@ -835,6 +836,69 @@ function key(x){
   return t;
 }
 /* Russian letters to Hebrew letters with niqqud, so the person can read what was heard */
+/* exact niqqud for new words without a Claude key: stress from Wiktionary (free), syllables and reduced vowels by rule.
+   Words still unknown stay marked (trq) and are retried each time the app opens, until it comes out right. */
+const SKEY="ruline.stress";let STR={};try{STR=JSON.parse(localStorage.getItem(SKEY)||"{}")}catch(e){}
+const RV="аеёиоуыэюя",FUNC=new Set(["я","ты","мы","вы","он","а","и","в","с","к","у","о","не","на","по","за","но","из","от","до","же","ли","бы"]);
+async function stressOf(w){
+  w=w.toLowerCase();if(STR[w]!==undefined)return STR[w];
+  const vs=[...w].map((c,i)=>RV.includes(c)?i:-1).filter(i=>i>=0);
+  if(vs.length<=1)return vs.length?vs[0]:-1;if(w.includes("ё"))return w.indexOf("ё");
+  for(const host of ["en","ru"]){try{
+    const r=await fetch("https://"+host+".wiktionary.org/w/api.php?action=parse&prop=wikitext&format=json&origin=*&page="+encodeURIComponent(w));if(!r.ok)continue;
+    const j=await r.json();const tx=(j.parse&&j.parse.wikitext&&j.parse.wikitext["*"])||"";
+    for(const m of tx.toLowerCase().matchAll(/[а-яё\u0301]+/g)){const t=m[0];if(!t.includes("\u0301"))continue;const i=t.indexOf("\u0301");if(t.replace(/\u0301/g,"")===w){STR[w]=i-1;try{localStorage.setItem(SKEY,JSON.stringify(STR))}catch(e){}return i-1}}
+  }catch(e){}}
+  return null;
+}
+function sylls(w){
+  const ch=[...w],out=[];const isV=c=>RV.includes(c);let cur="",i=0;
+  while(i<ch.length){
+    if(!isV(ch[i])){cur+=ch[i];i++;continue}
+    cur+=ch[i];let j=i+1;while(j<ch.length&&!isV(ch[j]))j++;
+    if(j>=ch.length){cur+=ch.slice(i+1).join("");out.push(cur);cur="";i=ch.length;break}
+    const mid=ch.slice(i+1,j),real=mid.filter(c=>c!=="ь"&&c!=="ъ");
+    let take=real.length<=1?0:1;if(mid[0]==="й")take=real.length>=3?2:1;
+    let k=0,t=0;while(k<mid.length&&(t<take||mid[k]==="ь"||mid[k]==="ъ")){if(mid[k]!=="ь"&&mid[k]!=="ъ"){if(t>=take)break;t++}cur+=mid[k];k++}
+    out.push(cur);cur="";i=i+1+k}
+  if(cur){if(out.length)out[out.length-1]+=cur;else out.push(cur)}
+  return out;
+}
+function shva(h){ /* put a shva on a consonant that runs straight into another consonant */
+  const L=c=>c>="\u05D0"&&c<="\u05EA",a=[...h];let o="";
+  const isVowelLetter=i=>(a[i]==="ו"&&/[\u05B9\u05BC]/.test(a[i+1]||""))||(a[i]==="י"&&a[i-1]==="\u05B4");
+  for(let i=0;i<a.length;i++){o+=a[i];if(!L(a[i])||isVowelLetter(i))continue;
+    let k=i+1;while(k<a.length&&/[\u05BC\u05C1']/.test(a[k])){o+=a[k];k++}
+    if(k<a.length&&L(a[k])&&!(a[k]==="ו"&&/[\u05B9\u05BC]/.test(a[k+1]||"")))o+="\u05B0";i=k-1}
+  return o}
+async function exactTr(ru){
+  const words=ru.split(/(\s+)/);let ok=true;const res=[];
+  for(const wd of words){if(/^\s+$/.test(wd)){res.push(" ");continue}
+    const lw=wd.toLowerCase(),core=lw.replace(/[^а-яё-]/g,""),post=(lw.match(/[,.!?…]+$/)||[""])[0];
+    if(!core){res.push(wd);continue}
+    const hp=[];
+    for(const part of core.split("-")){if(!part)continue;const si=await stressOf(part);if(si===null)ok=false;
+      /* how it is said, same length as the written word so the stress index still fits */
+      const DV={б:"п",в:"ф",г:"к",д:"т",з:"с",ж:"ш"};
+      let say=part.replace(/^сегодня/,"севодня").replace(/([ое])го$/,"$1во").replace(/([шжчщ])ь/g,"$1ъ")
+        .replace(/[бвгдзж](?=[ьъ]?(?:[кптсфхшчцщ]|$))/g,c=>DV[c]);
+      const sy=sylls(say);let pos=0;
+      hp.push(sy.map(y=>{const st=si!==null&&si>=pos&&si<pos+y.length;pos+=y.length;
+        let h=ruHe((st?y:y.replace(/о/g,"а")).replace(/ъ/g,"")).replace(/ъ/g,"");
+        h=shva(h); /* clusters get a shva */
+        h=h.replace(/\u05B6$/,"\u05B6ה").replace(/נ'$/,"ן'").replace(/מ'$/,"ם'");
+        if(!/[\u05B4-\u05BB\u05C7]|ו[\u05B9\u05BC]/.test(h))h=h.replace(/^([\u05D0-\u05EA][\u05BC\u05C1]?)(?!\u05B0)/,"$1\u05B0"); /* a lone consonant like с */
+        return st&&(sy.length>1||!FUNC.has(part))?"["+h+"]":h}).join("-"))}
+    res.push(hp.join(" ")+post)}
+  return ok?res.join("").replace(/\s+/g," ").trim():null;
+}
+async function betterTr(ru){if(!SOLO)return null;
+  if(ckey()){try{const r=await claudeTr(trPrompt(ru,true));if(r&&r.tr&&/[\u05d0-\u05ea]/.test(r.tr))return String(r.tr)}catch(e){}}
+  try{return await exactTr(ru)}catch(e){return null}}
+let fixing=false;
+async function fixQueue(){if(fixing||!SOLO||!navigator.onLine)return;fixing=true;let n=0;
+  try{for(const w of S.custom.filter(x=>x.trq)){const t=await betterTr(w.ru);if(t){w.tr=t;delete w.trq;n++}}}finally{fixing=false}
+  if(n){save();render();renderDict()}}
 function ruHe(t){
   const C={б:"בּ",в:"ו",г:"ג",д:"ד",ж:"ז'",з:"ז",й:"י",к:"ק",л:"ל",м:"מ",н:"נ",п:"פּ",р:"ר",с:"ס",т:"ט",ф:"פ",х:"ח",ц:"צ",ч:"צ'",ш:"שׁ",щ:"שׁ"};
   const V={а:"ָ",о:"וֹ",у:"וּ",ы:"ִי",и:"ִי",э:"ֶ",е:"ְיֶ",ё:"ְיוֹ",ю:"ְיוּ",я:"ְיָ"},S0={а:"אָ",о:"אוֹ",у:"אוּ",ы:"אִי",и:"אִי",э:"אֶ",е:"יֶ",ё:"יוֹ",ю:"יוּ",я:"יָ"};
@@ -940,7 +1004,7 @@ function drawLevel(){const buf=new Uint8Array(anl.fftSize);const loop=()=>{if(!a
   if(g&&w){w.classList.remove("wait");g.style.transform="scaleY("+(.04+lvl*1.1).toFixed(3)+")";w.classList.toggle("hot",lvl>.08)}rafId=requestAnimationFrame(loop)};loop()}
 function stopSelfRec(){cancelAnimationFrame(rafId);anl=null;try{mrec&&mrec.state!=="inactive"&&mrec.stop()}catch(e){}mrec=null}
 function playMine(){if(!recReady)return false;recReady.then(u=>{if(u){recUrl=u;new Audio(u).play().catch(()=>{})}});return true}
-function soloInit(){
+function soloInit(){window.__tr=exactTr;setTimeout(fixQueue,3000);addEventListener("online",fixQueue);
   $("chromeBar").hidden=true;S.warm=false;const wl=$("optWarm");if(wl)wl.closest("label").hidden=true;
   const sr=$("optSelfRec");if(sr)sr.closest("label").hidden=false;
   dict=webDict();if(dict){$("askMic").hidden=false;wireDict(dict)}
