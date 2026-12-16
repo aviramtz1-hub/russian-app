@@ -1286,7 +1286,7 @@ let fbShot=null,fbRec=null,fbOn=false,fbBase="";
 function loadH2C(){return window.html2canvas?Promise.resolve():new Promise((r,j)=>{const sc=document.createElement("script");sc.src="html2canvas.min.js";sc.onload=r;sc.onerror=j;document.head.appendChild(sc)})}
 function fbCtx(){const inS=$("ses").classList.contains("on"),c=inS&&Q[qi],w=c&&c.w,un=units();
   const st=w&&un[w.u]?un[w.u].n:c&&c.t==="dlg"?U[c.u].n:null;
-  return{st,word:w?w.ru:null,he:w?w.he:null,card:c?(c.t+(c.two?"/2":"")):(inS?"":"מסך הבית"),pos:inS?(qi+1)+"/"+Q.length:"",ver:$("ver").textContent}}
+  return{st,word:w?w.ru:null,he:w?w.he:null,card:c?(({dlg:"שיחה",intro:"מילה חדשה",listen:"הבנה בשמיעה",speak:"אמירה מהזיכרון"})[c.t]||c.t)+(c.two?" (2 אפשרויות)":""):(inS?"":"מסך הבית"),pos:inS?(qi+1)+"/"+Q.length:"",ver:$("ver").textContent}}
 async function openFb(){$("toast").classList.remove("on");
   fbShot=null;const ctx=fbCtx();
   try{await loadH2C();const cv=await html2canvas(document.body,{x:scrollX,y:scrollY,width:innerWidth,height:innerHeight,scale:Math.min(2,devicePixelRatio||1),logging:false,useCORS:true,onclone:d=>d.querySelectorAll("details:not([open])>*:not(summary)").forEach(e=>e.remove()),ignoreElements:e=>e.id==="fbk"||e.id==="toast"});
@@ -1317,10 +1317,24 @@ function fbMic(){
     try{r.start()}catch(e){if(tries<2)setTimeout(()=>go(tries+1),350);else fbStop()}};
   setTimeout(()=>go(0),250);
 }
+/* the Claude app keeps only the image from the share menu, so the request text is drawn into the image itself */
+async function fbCompose(shot,text){
+  const im=shot?await createImageBitmap(shot):null,W=im?im.width:900,sc=W/450,pad=18*sc,fs=19*sc,lh=fs*1.45;
+  const c=document.createElement("canvas"),x=c.getContext("2d");x.font=`500 ${fs}px Rubik, sans-serif`;
+  const lines=[];text.split("\n").forEach(par=>{if(!par.trim()){lines.push("");return}let cur="";par.split(/\s+/).forEach(w=>{const t=cur?cur+" "+w:w;if(x.measureText(t).width>W-2*pad&&cur){lines.push(cur);cur=w}else cur=t});lines.push(cur)});
+  const th=pad*2+lines.length*lh;c.width=W;c.height=th+(im?im.height:0);
+  x.fillStyle="#fff4d6";x.fillRect(0,0,W,th);x.fillStyle="#2f6fde";x.fillRect(0,th-4*sc,W,4*sc);
+  x.fillStyle="#14213d";x.direction="rtl";x.textAlign="right";x.textBaseline="top";
+  lines.forEach((l,i)=>{x.font=(i===0?"700 ":"500 ")+fs+"px Rubik, sans-serif";x.fillText(l,W-pad,pad+i*lh)});
+  if(im)x.drawImage(im,0,th);
+  return await new Promise(r=>c.toBlob(r,"image/png"));
+}
 async function fbSend(ctx){
   fbStop();const t=$("fbT").value.trim(),n=$("fbN");if(!t&&!fbShot){n.textContent="קודם תגיד או תכתוב מה לשפר 🙂";return}
   const text="בקשה לשיפור באפליקציית הרוסית:\n"+(t||"(ראה צילום מסך)")+"\n\n— איפה הייתי: "+[ctx.st&&"תחנה: "+ctx.st,ctx.word&&"מילה: "+ctx.word+(ctx.he?" ("+ctx.he+")":""),ctx.card&&"כרטיס: "+ctx.card,ctx.pos&&"מיקום: "+ctx.pos,ctx.ver].filter(Boolean).join(" · ");
-  const file=fbShot?new File([fbShot],"screenshot.png",{type:"image/png"}):null;
+  try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{})}catch(x){}
+  let img=fbShot;try{img=await Promise.race([fbCompose(fbShot,text),new Promise(r=>setTimeout(()=>r(fbShot),2500))])||fbShot}catch(x){}
+  const file=img?new File([img],"request.png",{type:"image/png"}):null;
   try{
     if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:"בקשה לשיפור",text,files:[file]});}
     else if(navigator.share){await navigator.share({title:"בקשה לשיפור",text})}
