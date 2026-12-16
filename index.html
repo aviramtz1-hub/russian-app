@@ -185,9 +185,11 @@ details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:cen
 <body>
 <div class="wrap" id="home">
   <div class="chrome" id="chromeBar" hidden><span>🎙 כאן ההקלטה לא זמינה. בכרום הכל עובד: הקלטה, השמעה ושמירה.</span><button class="btn y" data-copylink>איך פותחים בכרום</button></div>
+  <div class="chrome" id="moveBar" hidden></div>
   <header class="top">
     <h1>רוסית בקו</h1>
     <p>4 דקות ביום. שומעים, מבינים, אומרים.</p>
+    <p class="note" id="ver" style="margin:2px 0 0;opacity:.8"></p>
     <div class="stats">
       <div class="stat"><b id="sStreak">0</b><span>ימים ברצף</span></div>
       <div class="stat"><b id="sXp">0</b><span>נקודות</span></div>
@@ -237,6 +239,7 @@ details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:cen
     <p class="note" id="cmsg"></p>
     </div>
     <p class="mh">העברת התקדמות</p>
+    <button class="btn" id="mvB" style="margin:4px 0 8px">📲 מעבר לאפליקציה בטלפון (עם ההתקדמות)</button>
     <p class="note" style="margin:0">כדי להמשיך מאותה נקודה באפליקציה השנייה: "העתק התקדמות" כאן, ובשנייה "הדבק התקדמות".</p>
     <div class="row" style="margin-top:8px"><button class="btn" id="expP">📋 העתק התקדמות</button><button class="btn ghost" id="impP">📥 הדבק התקדמות</button></div>
     </details>
@@ -599,12 +602,22 @@ $("csave").onclick=async()=>{const k=$("ckey").value.trim()||ckey();if(!k){$("cm
   try{const r=await claudeTr(trPrompt("תודה",false),k);if(!r||!r.ru)throw {code:"x"};localStorage.setItem(CK,k);renderC();$("cmsg").textContent="עובד ✓ \"תודה\" = "+r.ru}
   catch(e){$("cmsg").textContent=CERR[e&&e.code]||CERR.x}};
 $("optSelfRec").onchange=e=>{S.selfRec=e.target.checked;save()};
+$("mvB").onclick=moveSheet;if(SOLO)$("mvB").hidden=true;
 $("expP").onclick=()=>{const code="RUL1:"+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
   sheet(`<h3>ההתקדמות שלך</h3><p class="note">העתק את הקוד, ובאפליקציה השנייה פתח הגדרות ולחץ "הדבק התקדמות".</p><textarea id="expT" readonly style="width:100%;height:120px;font-size:12px;direction:ltr">${code}</textarea><div class="row"><button class="btn" id="expC">📋 העתק</button><button class="btn ghost" data-close>תודה! 👍</button></div>`);
   $("expC").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(code):Promise.reject()).then(()=>{$("expC").textContent="הועתק ✓"},()=>{$("expT").select();$("expC").textContent="סמן ולחץ העתק"})}};
 $("impP").onclick=()=>{sheet(`<h3>הדבקת התקדמות</h3><p class="note">הדבק כאן את הקוד מהאפליקציה השנייה. ההתקדמות כאן תוחלף בו.</p><textarea id="impT" style="width:100%;height:120px;font-size:12px;direction:ltr"></textarea><div class="row"><button class="btn" id="impGo">החלף להתקדמות הזו</button><button class="btn ghost" data-close>ביטול</button></div><p class="note" id="impMsg"></p>`);
-  $("impGo").onclick=()=>{try{const t=$("impT").value.trim().replace(/^RUL1:/,"");const o=JSON.parse(decodeURIComponent(escape(atob(t))));if(!o||typeof o.items!=="object")throw 0;
-    const keep={rate:S.rate,voice:S.voice,vpick:S.vpick};S=Object.assign(S,o,keep);S.updated=Date.now();save();closeSheet();render();toast("<b>ההתקדמות הועברה ✓</b>","תודה! 👍")}catch(e){$("impMsg").textContent="הקוד לא תקין. ודא שהעתקת את כולו."}}};
+  $("impGo").onclick=()=>{if(importCode($("impT").value)){closeSheet();toast("<b>ההתקדמות הועברה ✓</b>","תודה! 👍")}else $("impMsg").textContent="הקוד לא תקין. ודא שהעתקת את כולו."}};
+function importCode(t){try{t=decodeURIComponent(String(t).trim()).replace(/^RUL1:/,"");const o=JSON.parse(decodeURIComponent(escape(atob(t))));if(!o||typeof o.items!=="object")return false;
+    const keep={rate:S.rate,voice:S.voice,vpick:S.vpick,selfRec:S.selfRec};S=Object.assign(S,o,keep);S.moved=1;S.updated=Date.now();save();render();return true}catch(e){return false}}
+/* moving progress from the Claude version to the phone app: one link that carries it */
+const PAGES="https://aviramtz1-hub.github.io/russian-app/";
+function moveLink(){return PAGES+"#p="+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(S)))))}
+function moveSheet(){const L=moveLink();
+  sheet(`<h3>📲 מעבר לאפליקציה בטלפון</h3><p class="note">הקישור הזה פותח את האפליקציה בכרום עם כל ההתקדמות שלך.</p>
+  <p>1. לחץ "העתק קישור".<br>2. פתח את אפליקציית כרום.<br>3. לחץ על שורת הכתובת למעלה, הדבק (לחיצה ארוכה ← הדבק) ולחץ אנטר.<br>4. בכרום: ⋮ ← "הוספה למסך הבית", כדי שיהיה לך אייקון.</p>
+  <div class="row"><button class="btn" id="mvC">📋 העתק קישור</button><button class="btn ghost" data-close>סגור</button></div><textarea id="mvT" readonly style="width:100%;height:60px;font-size:11px;direction:ltr;margin-top:8px">${L}</textarea>`);
+  $("mvC").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(L):Promise.reject()).then(()=>{$("mvC").textContent="הועתק ✓"},()=>{$("mvT").select();$("mvC").textContent="סמן ולחץ העתק"})}}
 $("optWarm").onchange=e=>{S.warm=e.target.checked;save()};
 $("optTr").onchange=e=>{S.showTr=e.target.checked;save();render()};
 $("optRu").onchange=e=>{S.showRu=e.target.checked;save();render()};
@@ -748,7 +761,10 @@ function buildSession(){
   const q=[],put=(i,c)=>{while(q[i])i++;q[i]=c};
   fresh.forEach((w,k)=>{put(k*2,{t:"intro",w});put(k*2+3,{t:"listen",w,nw:1});put(k*2+6,{t:"speak",w,nw:1})});
   const r=rev.slice();for(let i=0;i<q.length&&r.length;i++)if(!q[i])q[i]=r.shift();
-  return q.filter(Boolean).concat(r);
+  /* recap: open with up to 2 things from the last lesson that are still fresh or shaky; nothing when it all went well */
+  const last=S.sess.slice().reverse().find(x=>!x.rev&&x.its&&x.its.length),inQ=new Set(q.filter(Boolean).map(c=>c.w.ru).concat(r.map(c=>c.w.ru)));
+  const rc=last?A.filter(w=>last.its.includes(w.ru)&&S.items[w.ru]&&!inQ.has(w.ru)&&(S.items[w.ru].b<=2||(S.items[w.ru].h||"").slice(-1)==="0")).sort((a,b)=>(S.items[a.ru].b-S.items[b.ru].b)||(itemAcc(S.items[a.ru])-itemAcc(S.items[b.ru]))).slice(0,2):[]; /* only what is still fresh or shaky, at most 2 */
+  return rc.map((w,i)=>({t:i===1?"listen":"speak",w,recap:1})).concat(q.filter(Boolean),r);
 }
 let isReview=false;
 function runQ(q,rev){if(dict&&S.warm!==false)openDict(ruLang()).catch(()=>{});isReview=!!rev;LOG=[];Q=q;qi=0;gain=0;stats={ok:0,tot:0};T0=Date.now();$("ses").classList.add("on");show()}
@@ -857,7 +873,7 @@ function show(){
     const pool=shuf([...new Set(all().filter(x=>x.ru!==w.ru&&x.he!==w.he).map(x=>x.he))]);
     const same=all().filter(x=>x.u===w.u&&x.ru!==w.ru&&x.he!==w.he).map(x=>x.he);
     const opts=shuf([w.he,...[...new Set(shuf(same).concat(pool))].slice(0,3)]);
-    el.innerHTML=`<p class="kind">${c.nw?"זוכר?":c.weak?"מחזקים: עוד פעם את זו":"הקשב"}</p><p class="q">לחץ על הרמקול. מה שמעת?</p><button class="bigplay" id="bp" aria-label="השמע שוב">${PLAY}</button>
+    el.innerHTML=`<p class="kind">${c.recap?"חזרה מהשיעור הקודם":c.nw?"זוכר?":c.weak?"מחזקים: עוד פעם את זו":"הקשב"}</p><p class="q">לחץ על הרמקול. מה שמעת?</p><button class="bigplay" id="bp" aria-label="השמע שוב">${PLAY}</button>
     <div class="tools"><button class="chip" id="slow">🐢 לאט</button></div>
     <div class="opts">${opts.map(o=>`<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div><div id="rev"></div>`;
     wire(w,true);
@@ -874,7 +890,7 @@ function show(){
     return;
   }
   /* speak */
-  el.innerHTML=`<p class="kind">${c.nw?"עכשיו אתה, מהזיכרון":c.weak?"מחזקים: עוד פעם את זו":"עכשיו אתה"}</p><p class="q">איך אומרים ברוסית:<br>"${esc(w.he)}"?</p>
+  el.innerHTML=`<p class="kind">${c.recap?"חזרה מהשיעור הקודם":c.nw?"עכשיו אתה, מהזיכרון":c.weak?"מחזקים: עוד פעם את זו":"עכשיו אתה"}</p><p class="q">איך אומרים ברוסית:<br>"${esc(w.he)}"?</p>
   <div class="tools"><button class="chip" id="heq">🔈 שמע את השאלה</button></div>
   <p class="note" style="text-align:center">נסה להיזכר ולהגיד בקול, גם אם לא בטוח. אחר כך תשמע את התשובה.</p>
   ${micUI()}<div id="rev"></div>
@@ -946,7 +962,7 @@ function micErr(e){const fb=$("fb");capture=false;setMic(false);
 function toggleRec(w,cb){
   if(capture){endCapture();return}
   heard="";part="";parts=[];curW=w;curCb=cb;capture=true;setMic(true);liveBox();
-  if(SOLO)startSelfRec();
+  if(SOLO&&!isAndroid)startSelfRec();
   if(!dictOpen)openDict(ruLang()).catch(micErr);else if(dictReady)micReadyUI();
   clearTimeout(recT);recT=setTimeout(endCapture,10000);
 }
@@ -1073,8 +1089,9 @@ function onHeardDone(){
   const show=()=>{if(curW!==w||!$("fb"))return;
     const [c,t]=sc>=.75?["good","מעולה!"]:sc>=.45?["mid","כמעט!"]:["low",tries>=2?"זה בסדר, נחזור לזה":"בוא ננסה שוב"];
     const ww=sc<.9?weakWord(w,heard):null;
-    $("fb").innerHTML=`<div class="fb ${c}"><b>${t}</b> <span>${Math.round(sc*100)}%</span><br><span class="note">זיהיתי:</span> <b class="heardhe">${cyr?esc(ruHe(heard)):""}</b> <span class="ru">${esc(heard)}</span>${ww?`<br><span class="note">כדאי לחזק את: <b>${trH(ww)}</b></span>`:sc<.9?`<br><span class="note">לדיוק: הדגש על <b>${esc(stress)}</b></span>`:""}<br><button class="chip" id="again" style="margin-top:8px">🔁 לשמוע את הנכון</button>${SOLO&&recUrl?' <button class="chip" id="mineB" style="margin-top:8px">🎧 ההקלטה שלי</button>':""}</div>`;
+    $("fb").innerHTML=`<div class="fb ${c}"><b>${t}</b> <span>${Math.round(sc*100)}%</span><br><span class="note">זיהיתי:</span> <b class="heardhe">${cyr?esc(ruHe(heard)):""}</b> <span class="ru">${esc(heard)}</span>${ww?`<br><span class="note">כדאי לחזק את: <b>${trH(ww)}</b></span>`:sc<.9?`<br><span class="note">לדיוק: הדגש על <b>${esc(stress)}</b></span>`:""}<br><button class="chip" id="again" style="margin-top:8px">🔁 לשמוע את הנכון</button>${SOLO&&recUrl?' <button class="chip" id="mineB" style="margin-top:8px">🎧 ההקלטה שלי</button>':SOLO&&navigator.mediaDevices?' <button class="chip" id="selfB" style="margin-top:8px">🎙 להקליט ולשמוע את עצמי</button>':""}</div>`;
     if($("mineB"))$("mineB").onclick=()=>new Audio(recUrl).play().catch(()=>{});
+    if($("selfB"))$("selfB").onclick=()=>selfTry($("selfB"));
     $("again").onclick=()=>say(w.ru,true);
     if(sc>=.75){gain+=3;prog();chime()}
     $("fb").scrollIntoView({block:"nearest",behavior:"smooth"});
@@ -1117,8 +1134,8 @@ function webDict(){
 }
 /* your own voice: record it alongside recognition, draw the real level, play it back */
 let mrec=null,mstream=null,actx=null,anl=null,rafId=0,recUrl=null,recReady=null;
-function startSelfRec(){
-  recUrl=null;recReady=null;if(S.selfRec===false||!navigator.mediaDevices)return;
+function startSelfRec(force){
+  recUrl=null;recReady=null;if((S.selfRec===false&&!force)||!navigator.mediaDevices)return;
   recReady=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{
     mstream=st;const chunks=[];const mr=new MediaRecorder(st);mrec=mr;mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
     const done=new Promise(r=>{mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());r(chunks.length?URL.createObjectURL(new Blob(chunks,{type:mr.mimeType})):null)}});
@@ -1130,9 +1147,19 @@ function startSelfRec(){
 function drawLevel(){const buf=new Uint8Array(anl.fftSize);const loop=()=>{if(!anl)return;anl.getByteTimeDomainData(buf);let sum=0;for(const v of buf){const x=(v-128)/128;sum+=x*x}
   const lvl=Math.min(1,Math.sqrt(sum/buf.length)*6),g=document.querySelector("#wave g"),w=$("wave");
   if(g&&w){w.classList.remove("wait");g.style.transform="scaleY("+(.04+lvl*1.1).toFixed(3)+")";w.classList.toggle("hot",lvl>.08)}rafId=requestAnimationFrame(loop)};loop()}
+/* Android: record yourself on its own (no recognition running), then hear it right away */
+let selfOn=false;
+function selfTry(b){if(selfOn){stopSelfRec();return}
+  selfOn=true;b.textContent="⏺ מקליט… אמור ולחץ לעצירה";startSelfRec(true);
+  const t=setTimeout(()=>{if(selfOn)stopSelfRec()},5000);
+  if(recReady)recReady.then(u=>{clearTimeout(t);selfOn=false;b.textContent="🎙 להקליט ולשמוע את עצמי";if(u){recUrl=u;new Audio(u).play().catch(()=>{})}else b.textContent="המיקרופון לא נפתח, נסה שוב"});
+  else{selfOn=false;b.textContent="המיקרופון לא זמין כאן"}}
 function stopSelfRec(){cancelAnimationFrame(rafId);anl=null;try{mrec&&mrec.state!=="inactive"&&mrec.stop()}catch(e){}mrec=null}
 function playMine(){if(!recReady)return false;recReady.then(u=>{if(u){recUrl=u;new Audio(u).play().catch(()=>{})}});return true}
-function soloInit(){window.__tr=exactTr;setTimeout(fixQueue,3000);addEventListener("online",fixQueue);
+function soloInit(){
+  {const m=location.hash.match(/^#p=(.+)$/);if(m){const ok=importCode(m[1]);history.replaceState(null,"",location.pathname);setTimeout(()=>toast(ok?"<b>ההתקדמות מגרסת Claude הועברה ✓</b><br>מעכשיו ממשיכים כאן.":"<b>הקישור לא היה שלם.</b> נסה להעתיק אותו שוב מגרסת Claude.",ok?"מעולה 👍":"הבנתי"),400)}}
+  $("ver").textContent="גרסת האפליקציה בטלפון (GitHub)";
+  if(!S.moved&&!Object.keys(S.items).length){const mb=$("moveBar");mb.hidden=false;mb.innerHTML='<span>למדת כבר בגרסת Claude? אפשר להעביר לכאן את ההתקדמות: פתח את גרסת Claude ← ⚙ הגדרות ← "📲 מעבר לאפליקציה בטלפון".</span><button class="btn ghost" id="mvX">הבנתי</button>';$("mvX").onclick=()=>{S.moved=1;save();mb.hidden=true}}window.__tr=exactTr;setTimeout(fixQueue,3000);addEventListener("online",fixQueue);
   $("chromeBar").hidden=true;S.warm=false;const wl=$("optWarm");if(wl)wl.closest("label").hidden=true;
   const sr=$("optSelfRec");if(sr)sr.closest("label").hidden=false;
   dict=webDict();if(dict){$("askMic").hidden=false;wireDict(dict)}
@@ -1158,6 +1185,7 @@ function wireDict(d){
 /* platform capabilities, lit up when they arrive */
 if(SOLO)soloInit();
 if(window.claude&&claude.use){
+  $("ver").innerHTML='גרסת Claude · <a href="#" id="mvL">📲 לעבור לאפליקציה בטלפון</a>';$("mvL").onclick=e=>{e.preventDefault();moveSheet()};
   claude.use("tts").then(t=>{if(t){tts=t;try{t.onState(({state})=>{ttsState=state;if(state==="speaking"&&ttsWatch)ttsWatch()})}catch(e){}renderSettings()}}).catch(()=>{});
   let dictKnown=false;const showChrome=()=>{if(!dict)$("chromeBar").hidden=false};
   setTimeout(()=>{if(!dictKnown)showChrome()},8000);
