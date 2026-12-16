@@ -126,10 +126,11 @@ body.notr .big-tr,body.notr .tr{display:none}body.noru .ru{display:none}
 .self.small{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:0}.self.small .opt{min-height:44px;font-size:15px;box-shadow:none}
 .foot.micfirst #next{min-height:44px;background:transparent;box-shadow:none;font-size:16px;font-weight:500;color:var(--mut);text-decoration:underline}
 .foot.nextfirst .mic{min-height:52px;font-size:17px;background:var(--card);color:var(--red2);box-shadow:none}.foot.nextfirst .mic svg{width:24px;height:24px}
-#fab{position:fixed;right:0;top:20%;z-index:7;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--red);color:#fff;border-radius:16px 0 0 16px;padding:10px 8px 8px 10px;font-size:22px;box-shadow:0 4px 14px rgb(20 33 61/.25)}
-#fab span{font-size:12px;font-weight:700}
-#fbk{position:fixed;right:0;bottom:30%;z-index:7;display:flex;flex-direction:column;align-items:center;gap:2px;background:rgb(255 255 255/.8);color:var(--ink);border:2px solid #c9d7ef;border-right:0;border-radius:16px 0 0 16px;padding:8px 6px 6px 8px;font-size:20px;opacity:.8;box-shadow:0 3px 10px rgb(20 33 61/.15)}
-#fbk span{font-size:11px;font-weight:700}#fbk[hidden]{display:none}
+#fab{position:fixed;right:0;top:33%;z-index:7;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--red);color:#fff;border-radius:14px 0 0 14px;padding:7px 5px 6px 7px;font-size:18px;opacity:.92;box-shadow:0 4px 14px rgb(20 33 61/.25)}
+#fab span{font-size:10px;font-weight:700}
+header.top .note{color:rgb(255 255 255/.92)!important;opacity:1!important}header.top .btn.ghost{color:#fff;border-color:rgb(255 255 255/.7)}
+#fbk{position:fixed;right:0;bottom:30%;z-index:7;display:flex;flex-direction:column;align-items:center;gap:2px;background:rgb(255 255 255/.8);color:var(--ink);border:2px solid #c9d7ef;border-right:0;border-radius:16px 0 0 16px;padding:7px 5px 6px 7px;font-size:18px;opacity:.8;box-shadow:0 3px 10px rgb(20 33 61/.15)}
+#fbk span{font-size:10px;font-weight:700}#fbk[hidden]{display:none}
 .fbmic{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:999px;background:var(--red);color:#fff;font-size:18px;font-weight:700;margin:10px 0}
 .fbmic.rec{background:#1f56b8;box-shadow:0 0 0 6px rgb(47 111 222/.2)}
 #fbT{width:100%;min-height:96px;border-radius:14px;border:2px solid var(--line);padding:10px;font:inherit;font-size:17px;resize:vertical}
@@ -1288,7 +1289,7 @@ function fbCtx(){const inS=$("ses").classList.contains("on"),c=inS&&Q[qi],w=c&&c
   return{st,word:w?w.ru:null,he:w?w.he:null,card:c?(c.t+(c.two?"/2":"")):(inS?"":"מסך הבית"),pos:inS?(qi+1)+"/"+Q.length:"",ver:$("ver").textContent}}
 async function openFb(){$("toast").classList.remove("on");
   fbShot=null;const ctx=fbCtx();
-  try{await loadH2C();const cv=await html2canvas(document.body,{x:scrollX,y:scrollY,width:innerWidth,height:innerHeight,scale:Math.min(2,devicePixelRatio||1),logging:false,useCORS:true,ignoreElements:e=>e.id==="fbk"||e.id==="toast"});
+  try{await loadH2C();const cv=await html2canvas(document.body,{x:scrollX,y:scrollY,width:innerWidth,height:innerHeight,scale:Math.min(2,devicePixelRatio||1),logging:false,useCORS:true,onclone:d=>d.querySelectorAll("details:not([open])>*:not(summary)").forEach(e=>e.remove()),ignoreElements:e=>e.id==="fbk"||e.id==="toast"});
     fbShot=await new Promise(r=>cv.toBlob(r,"image/png"))}catch(e){fbShot=null}
   sheet(`<h3 style="margin:0">💬 בקשה לשיפור</h3><p class="note">לחץ על הכפתור ודבר. אני כותב את מה שאתה אומר, ואפשר גם לתקן בהקלדה.</p>
   <button class="fbmic" id="fbM">${MIC}<span>לחץ ודבר</span></button>
