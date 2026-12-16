@@ -6,7 +6,7 @@
 <title>רוסית בקו</title>
 <meta name="claude:search" content="A phone-first daily Russian listening and speaking trainer in Hebrew. Each 3 to 5 minute session plays Russian words and short phrases aloud, asks what they mean, lets you repeat them into the mic and scores you, and brings hard words back with spaced repetition. Progress is drawn as a metro line whose stations are topics, with streak and points; each station ends with a short two-voice dialogue and a comprehension question, and long sentences can be built up word by word from the end. Like a tiny Duolingo-style audio flashcard app.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Hebrew:wght@500;700&family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday, warm and playful, a 4 minute habit
    IDEA a city metro line: each topic is a station, the train moves as you learn
@@ -56,7 +56,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-of
 .btn.y{background:var(--yel);color:#2a1d00}
 .res{margin-top:12px;display:grid;gap:8px}
 .wd{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--bg);border-radius:14px;padding:8px 10px}
-.wd .he{font-weight:700}.wd .tr{color:var(--mut);font-size:15px}.tr b,.big-tr b{color:var(--red2)}
+.wd .he{font-weight:700}.wd .tr{color:var(--ink);font-size:18px;line-height:1.7}.tr,.big-tr,.trx{font-family:"Noto Sans Hebrew",Rubik,sans-serif}.tr b,.big-tr b,.trx b{color:var(--ink);background:#ffe58a;border-radius:8px;padding:0 5px;font-weight:700}
 .play{width:44px;height:44px;border-radius:50%;background:var(--yel);display:grid;place-items:center}
 .play svg{width:20px;height:20px;fill:#2a1d00}
 .ru{direction:ltr;unicode-bidi:isolate;font-size:14px;color:var(--mut)}
@@ -83,7 +83,7 @@ footer{padding:20px 16px 40px;color:var(--mut);font-size:13px}
 @keyframes pulse{50%{box-shadow:0 6px 0 #c99412,0 0 0 20px color-mix(in srgb,var(--yel) 10%,transparent)}}
 @media(prefers-reduced-motion:reduce){.bigplay.sp,.mic.rec{animation:none}.prog u{transition:none}}
 .tools{display:flex;justify-content:center;gap:10px;margin:10px 0}
-.big-tr{font-size:28px;font-weight:500;text-align:center;margin:8px 0 0}
+.big-tr{font-size:34px;font-weight:700;line-height:1.75;text-align:center;margin:8px 0 0}
 .mean{font-size:20px;text-align:center;font-weight:700;margin:4px 0}
 .opts{display:grid;gap:10px;margin-top:12px}
 .opt{min-height:56px;border-radius:16px;border:2px solid var(--line);font-size:18px;text-align:center;padding:8px 12px;box-shadow:0 3px 0 var(--line)}
@@ -112,24 +112,36 @@ body.notr .big-tr,body.notr .tr{display:none}body.noru .ru{display:none}
 .ln{display:grid;gap:2px;max-width:85%;padding:10px 14px;border-radius:18px;text-align:right;background:var(--card)}
 .ln.a{justify-self:start;border-bottom-right-radius:4px}
 .ln.b{justify-self:end;background:#e4edfb;border-bottom-left-radius:4px}
-.ln .tr{font-size:17px;color:var(--ink)}
+.ln .tr{font-size:21px;font-weight:700;line-height:1.8;color:var(--ink)}
 .ln .lhe{display:none;font-size:14px;color:var(--mut)}
 .dl.show .lhe{display:block}
+.ln{border:2px solid transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:opacity .2s,box-shadow .2s}
+.ln.now{border-color:var(--red);background:#fff;box-shadow:0 4px 14px rgb(47 111 222/.25)}.ln.past{opacity:.55}
+.ln .w{border-radius:8px;transition:background .12s}.ln .w.on{background:var(--yel);box-shadow:0 0 0 3px var(--yel)}.ln .w.on b{background:#fff3b0}
+.ln .w.tap{outline:2px solid var(--red)}
+.kmenu button{display:block;width:100%;text-align:right;padding:15px 12px;font-size:17px;border-bottom:1px solid var(--line)}.kmenu button:last-child{border:0}
 .chn:empty{display:none}
 .wave.wait path{stroke:var(--line)}
 .cnt{flex-basis:100%;margin:-4px 0 0;text-align:center;font-size:14px;color:var(--mut)}
 .self.small{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:0}.self.small .opt{min-height:44px;font-size:15px;box-shadow:none}
 .foot.micfirst #next{min-height:44px;background:transparent;box-shadow:none;font-size:16px;font-weight:500;color:var(--mut);text-decoration:underline}
 .foot.nextfirst .mic{min-height:52px;font-size:17px;background:var(--card);color:var(--red2);box-shadow:none}.foot.nextfirst .mic svg{width:24px;height:24px}
-#fab{position:fixed;right:0;top:46%;z-index:7;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--red);color:#fff;border-radius:16px 0 0 16px;padding:10px 8px 8px 10px;font-size:22px;box-shadow:0 4px 14px rgb(20 33 61/.25)}
+#fab{position:fixed;right:0;top:20%;z-index:7;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--red);color:#fff;border-radius:16px 0 0 16px;padding:10px 8px 8px 10px;font-size:22px;box-shadow:0 4px 14px rgb(20 33 61/.25)}
 #fab span{font-size:12px;font-weight:700}
+#fbk{position:fixed;right:0;bottom:30%;z-index:7;display:flex;flex-direction:column;align-items:center;gap:2px;background:rgb(255 255 255/.8);color:var(--ink);border:2px solid #c9d7ef;border-right:0;border-radius:16px 0 0 16px;padding:8px 6px 6px 8px;font-size:20px;opacity:.8;box-shadow:0 3px 10px rgb(20 33 61/.15)}
+#fbk span{font-size:11px;font-weight:700}#fbk[hidden]{display:none}
+.fbmic{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:999px;background:var(--red);color:#fff;font-size:18px;font-weight:700;margin:10px 0}
+.fbmic.rec{background:#1f56b8;box-shadow:0 0 0 6px rgb(47 111 222/.2)}
+#fbT{width:100%;min-height:96px;border-radius:14px;border:2px solid var(--line);padding:10px;font:inherit;font-size:17px;resize:vertical}
+.fbatt{display:flex;gap:10px;align-items:center;margin:10px 0}.fbatt img{width:54px;border-radius:8px;border:1px solid var(--line)}
+.fbatt .chip{margin:2px}.fbmic svg{width:28px;height:28px;fill:currentColor;flex:none}
 #trp{position:fixed;inset:0;z-index:9;background:rgb(20 33 61/.35);display:none;align-items:flex-end;justify-content:center}
 #trp.on{display:flex}
 .trbtn{display:grid;gap:4px;width:100%;text-align:right;min-height:64px}.trbtn b{font-size:18px}
 #trDir .chip{flex:1 1 200px}
 #trp .tr{display:inline!important}
 .trres{background:var(--card);border-radius:18px;padding:14px;text-align:center;display:grid;gap:4px}
-.trx{font-size:30px;font-weight:500;margin:4px 0;color:var(--ink)}.trx b{color:var(--red2)}
+.trx{font-size:36px;font-weight:700;line-height:1.75;margin:4px 0;color:var(--ink)}
 .trres .tools{flex-wrap:wrap;align-items:center}
 .bigmic{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:20px;background:var(--red);color:#fff;font-size:19px;font-weight:700;margin:10px 0 8px;box-shadow:0 4px 0 #1f56b8}
 .bigmic.rec{background:#14213d;box-shadow:0 4px 0 #000}
@@ -144,7 +156,7 @@ body.notr .big-tr,body.notr .tr{display:none}body.noru .ru{display:none}
 details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:center;color:var(--mut);font-weight:500;padding-right:4px}
 .fcard{position:relative;margin:70px 4px 4px;border:2px solid var(--line);border-radius:28px;padding:78px 16px 20px;box-shadow:0 6px 0 var(--line);background:var(--bg)}
 .fcard .bigplay{position:absolute;top:-56px;left:0;right:0;width:112px;height:112px;margin:0 auto}
-.fcard .big-tr{font-size:clamp(30px,9vw,40px);margin:0}.fcard .mean{font-size:22px}.fcard .ru{font-size:16px}
+.fcard .big-tr{font-size:clamp(34px,10.5vw,44px);margin:0}.fcard .mean{font-size:22px}.fcard .ru{font-size:16px}
 #win{position:absolute;top:84px;left:12px;right:12px;z-index:6;display:none;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:#e8f6ee;border:2px solid #9fd9b9;border-radius:20px;padding:12px 14px;box-shadow:0 8px 24px rgb(20 33 61/.15)}
 #win.on{display:grid;animation:winIn .35s cubic-bezier(.2,1.4,.4,1)}
 #win b{font-size:22px;color:var(--ok)}#win span{font-size:15px;color:var(--mut)}
@@ -249,7 +261,7 @@ details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:cen
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
-<button id="fab" aria-label="מתרגם">🔤<span>מתרגם</span></button>
+<button id="fab" aria-label="מתרגם">🔤<span>מתרגם</span></button><button id="fbk" aria-label="בקשה לשיפור" hidden>💬<span>בקשה</span></button>
 <div id="trp" role="dialog" aria-modal="true" aria-label="מתרגם"><div class="sbox">
   <div class="row" style="justify-content:space-between;align-items:center;margin:0 0 8px"><h3 style="margin:0">מתרגם ומילון</h3><button class="chip" id="trX">סגור ✕</button></div>
   <div class="set" id="trDir"><button class="chip" data-dir="he2ru">עברית ← רוסית: איך אומרים?</button><button class="chip" data-dir="ru2he">רוסית ← עברית: מה זה אומר?</button></div>
@@ -538,6 +550,50 @@ function say(text,slow,btn){speakLines([{text,lang:"ru",rate:Math.max(.7,(slow?S
 function sayHe(text){speakLines([{text,lang:"he",rate:1,voiceAlt:1}])}
 const sayP=(text,lang,slow)=>new Promise(r=>speakLines([{text,lang:lang||"ru",rate:lang==="he"?1:Math.max(.7,slow?S.rate-.2:S.rate)}],null,r));
 function playDialog(lines,btn){speakLines(lines.map((l,i)=>({text:l[0],lang:"ru",rate:S.rate,voiceAlt:i%2,pitch:i%2?.8:1.2})),btn)}
+
+/* 🎤 karaoke conversation: the line being spoken is framed, the word being spoken turns yellow */
+let kar=null;
+function karStop(){if(!kar)return;kar.tok++;kar.playing=0;clearInterval(kar.tm);
+  try{if(gAud){gAud.onended=gAud.onerror=null;gAud.pause()}}catch(e){}try{if(hasSS)speechSynthesis.cancel()}catch(e){}
+  kar.el.querySelectorAll(".w.on").forEach(x=>x.classList.remove("on"));karUI()}
+function karUI(){if(!kar)return;const p=kar.el.querySelector("#karP");if(p)p.textContent=kar.playing?"⏸ עצור":kar.i>0?"▶ המשך":"▶ השמע";const b=kar.el.querySelector("#bp");if(b)b.classList.toggle("sp",!!kar.playing)}
+function karMark(i){kar.el.querySelectorAll(".ln").forEach((b,j)=>{b.classList.toggle("now",j===i);b.classList.toggle("past",i>=0&&j<i)})}
+function karLine(i,slow,done){const tok=kar.tok,b=kar.el.querySelectorAll(".ln")[i];karMark(i);try{b.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(e){}
+  const ws=[...b.querySelectorAll(".w")],wt=ws.map(x=>x.textContent.replace(/[֑-ׇ\s\-.,!?'"׳]/g,"").length+1),tot=wt.reduce((a,x)=>a+x,0)||1;
+  const l=kar.lines[i],rate=slow?Math.max(.7,S.rate-.25):S.rate,est=Math.max(900,l[0].length*75/rate);let t0=0;
+  clearInterval(kar.tm);kar.tm=setInterval(()=>{if(tok!==kar.tok)return;let f=-1;const a=gAud;
+    if(useG()){if(a&&a.duration&&a.currentTime>0)f=a.currentTime/a.duration}else{if(!t0)t0=Date.now();f=(Date.now()-t0)/est}
+    if(f<0)return;let acc=0,k=0;for(;k<wt.length-1;k++){acc+=wt[k]/tot;if(f<acc)break}ws.forEach((x,j)=>x.classList.toggle("on",j===k))},80);
+  speakLines([{text:l[0],lang:"ru",rate,voiceAlt:i%2,pitch:i%2?.8:1.2}],null,()=>{if(tok!==kar.tok)return;clearInterval(kar.tm);ws.forEach(x=>x.classList.remove("on"));done&&done()})}
+function karRun(from,slow){karStop();kar.playing=1;const tok=kar.tok;karUI();
+  const step=i=>{if(tok!==kar.tok)return;if(i>=kar.lines.length){kar.playing=0;kar.i=0;karMark(-1);karUI();return}kar.i=i;karLine(i,slow,()=>setTimeout(()=>step(i+1),380))};step(from)}
+function karOne(i,slow){karStop();kar.playing=1;kar.i=i;const tok=kar.tok;karUI();karLine(i,slow,()=>{if(tok!==kar.tok)return;kar.playing=0;karUI()})}
+function karLoop(i){karStop();kar.playing=1;kar.i=i;const tok=kar.tok;karUI();const again=()=>{if(tok!==kar.tok)return;karLine(i,false,()=>setTimeout(again,800))};again()}
+function karWords(i){karStop();kar.playing=1;kar.i=i;const tok=kar.tok;karUI();karMark(i);
+  const b=kar.el.querySelectorAll(".ln")[i],ws=[...b.querySelectorAll(".w")],rw=kar.lines[i][0].split(/\s+/);
+  const step=async k=>{if(tok!==kar.tok)return;if(k>=rw.length){ws.forEach(x=>x.classList.remove("on"));kar.playing=0;karUI();return}
+    ws.forEach((x,j)=>x.classList.toggle("on",j===k));await sayP(rw[k].replace(/[.,!?…«»"]/g,""),"ru",true);setTimeout(()=>step(k+1),300)};step(0)}
+function karWord(i,k){karStop();kar.i=i;karMark(i);const rw=kar.lines[i][0].split(/\s+/),b=kar.el.querySelectorAll(".ln")[i],ws=[...b.querySelectorAll(".w")];
+  const ru=(rw[k]||"").replace(/[.,!?…«»"]/g,""),wx=ws[k];if(!ru)return;
+  ws.forEach(x=>x.classList.remove("tap"));if(wx)wx.classList.add("tap");
+  const hit=all().find(w=>w.ru.toLowerCase().replace(/[.,!?]/g,"")===ru.toLowerCase());
+  toast(`🔊 <b>${esc(ru)}</b> · <span class="tr">${wx?wx.innerHTML:""}</span>${hit?" · "+esc(hit.he):""}`,"סגור");
+  const tok=kar.tok;sayP(ru,"ru",false).then(()=>{if(tok===kar.tok)return new Promise(r=>setTimeout(r,350)).then(()=>tok===kar.tok&&sayP(ru,"ru",true))}).then(()=>{if(wx)wx.classList.remove("tap")})}
+function karMenu(i){karStop();karMark(i);kar.i=i;
+  sheet(`<div class="kmenu"><p class="note" style="margin:0 0 4px">${esc(kar.lines[i][0])}</p>
+  <button data-k="1">🔁 חזור על השורה</button><button data-k="2">🔂 חזור על השורה ברצף (עד שאעצור)</button><button data-k="3">🐢 השורה הזו לאט</button><button data-k="4">🧩 מילה-מילה</button><button data-k="5">▶ המשך מכאן</button><button data-k="0">ביטול</button></div>`);
+  $("sbox").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{closeSheet();const k=+b.dataset.k;
+    if(k===1)karOne(i);else if(k===2)karLoop(i);else if(k===3)karOne(i,true);else if(k===4)karWords(i);else if(k===5)karRun(i)})}
+function karInit(el,lines){kar={el,lines,i:0,tok:0,playing:0,tm:0};
+  el.querySelector("#bp").onclick=el.querySelector("#karP").onclick=()=>{if(kar.playing)karStop();else karRun(kar.i)};
+  el.querySelector("#slowd").onclick=()=>karRun(kar.playing?kar.i:kar.i,true);
+  el.querySelectorAll(".ln").forEach(b=>{const i=+b.dataset.li;let t=0,long=false,x0=0,y0=0;
+    b.addEventListener("contextmenu",e=>e.preventDefault());
+    b.addEventListener("pointerdown",e=>{long=false;x0=e.clientX;y0=e.clientY;clearTimeout(t);t=setTimeout(()=>{long=true;try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}karMenu(i)},550)});
+    b.addEventListener("pointermove",e=>{if(Math.abs(e.clientX-x0)+Math.abs(e.clientY-y0)>12)clearTimeout(t)});
+    b.addEventListener("pointercancel",()=>clearTimeout(t));
+    b.addEventListener("pointerup",e=>{clearTimeout(t);if(long)return;const w=e.target.closest(".w");if(w)karWord(i,+w.dataset.wi);else karOne(i)});
+    b.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();karOne(i)}})})}
 /* home */
 function render(){
   const T=today();
@@ -669,7 +725,7 @@ function renderC(){if(!SOLO)return;$("cset").hidden=false;const k=ckey();
   $("cmods").innerHTML=Object.entries(CMODELS).map(([id,[,l]])=>`<button class="chip ${(S.cmodel||"best")===id?"on":""}" data-cm="${id}">${l}</button>`).join("")}
 /* bottom sheet */
 function sheet(html){$("sbox").innerHTML=html;$("sheet").classList.add("on")}
-function closeSheet(){$("sheet").classList.remove("on")}
+function closeSheet(){if(typeof fbOn!=="undefined"&&fbOn)fbStop();$("sheet").classList.remove("on")}
 $("sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.closest("[data-close]"))closeSheet()});
 /* station sheet: its words, play all in a row, practise only this station */
 function openStation(i){
@@ -801,7 +857,7 @@ function flushLog(){
   const rows=LOG;LOG=[];
   if(sessRef&&dbReady)sessRef.doc(String(ts)).set({day,ts,attempts:rows}).catch(()=>{});
 }
-$("quit").onclick=()=>{closeDict();flushLog();$("ses").classList.remove("on");save();render()};
+$("quit").onclick=()=>{karStop();closeDict();flushLog();$("ses").classList.remove("on");save();render()};
 let advance=null;
 $("next").onclick=()=>{if(advance){const f=advance;advance=null;f()}};
 function ready(f,label){const n=$("next");n.disabled=false;n.textContent=label||"המשך";advance=f}
@@ -873,17 +929,17 @@ function requeue(c){if(!c.rq){Q.splice(Math.min(Q.length,qi+3),0,Object.assign({
 function show(){
   clearTimeout(winT);$("win").classList.remove("on");scoreHook=null;stopDict();tries=0;cardT=Date.now();$("footMic").innerHTML="";footMode("");prog();const n=$("next");n.disabled=true;n.textContent="המשך";advance=null;
   if(qi>=Q.length){const pend=U.findIndex((u,i)=>D[i]&&uStat(units()[i]).done&&(!S.dlg[i]||(S.dlgR[i]&&S.dlgR[i].last===0&&S.dlgR[i].day<today())));if(pend>=0&&!Q.some(x=>x.t==="dlg"))Q.push({t:"dlg",u:pend,fresh:1});else return finish()}
-  const c=Q[qi],w=c.w,el=$("card");
+  karStop();kar=null;const c=Q[qi],w=c.w,el=$("card");
   const nx=()=>{qi++;show()};
   const tok=++driveTok;if(driving())setTimeout(()=>driveCard(c,nx,tok),450);
   if(c.t==="dlg"){
     const d=D[c.u],opts=shuf(d.a);
     el.innerHTML=`<p class="kind">${c.fresh?"סיימת תחנה! שיחה קצרה":"שיחה"}: ${esc(U[c.u].n)}</p><p class="q">${esc(d.q)}</p>
-    <button class="bigplay" id="bp" aria-label="השמע את השיחה">${PLAY}</button><div class="tools"><button class="chip" id="slowd">🐢 לאט</button></div>
-    <div class="dl">${d.l.map((l,i)=>`<button class="ln ${i%2?"b":"a"}" data-say="${esc(l[0])}"><span class="tr">${trH(l[1])}</span><span class="ru">${esc(l[0])}</span><span class="lhe">${esc(l[2])}</span></button>`).join("")}</div>
+    <button class="bigplay" id="bp" aria-label="השמע את השיחה">${PLAY}</button><div class="tools"><button class="chip" id="karP">▶ השמע</button><button class="chip" id="slowd">🐢 לאט</button></div>
+    <p class="note" style="text-align:center;margin:2px 0">נגיעה בשורה משמיעה אותה · נגיעה במילה משמיעה רק אותה · לחיצה ארוכה פותחת אפשרויות</p>
+    <div class="dl">${d.l.map((l,i)=>`<div class="ln ${i%2?"b":"a"}" data-li="${i}" role="button" tabindex="0"><span class="tr">${l[1].split(/\s+/).map((x,k)=>`<span class="w" data-wi="${k}">${trH(x)}</span>`).join(" ")}</span><span class="ru">${esc(l[0])}</span><span class="lhe">${esc(l[2])}</span></div>`).join("")}</div>
     <div class="opts">${opts.map(o=>`<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
-    const bp=$("bp");bp.onclick=()=>playDialog(d.l,bp);
-    $("slowd").onclick=()=>{const r=S.rate;S.rate=Math.max(.7,r-.2);playDialog(d.l,bp);S.rate=r};
+    karInit(el,d.l);
     el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
       if(advance)return;const ok=b.dataset.o===d.a[0];
       el.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.dataset.o===d.a[0])x.classList.add("ok")});
@@ -1223,7 +1279,59 @@ function selfTry(b){if(selfOn){stopSelfRec();return}
 function stopSelfRec(){cancelAnimationFrame(rafId);anl=null;try{mrec&&mrec.state!=="inactive"&&mrec.stop()}catch(e){}mrec=null}
 function playMine(){if(!recReady)return false;recReady.then(u=>{if(u){recUrl=u;new Audio(u).play().catch(()=>{})}});return true}
 function checkCustom(){let n=0;S.custom.forEach(w=>{if(w.ru&&w.tr&&ksim(w.tr,w.ru)<.55){w.tr=ruHe(w.ru);w.trq=1;n++}});if(n)save();return n}
+
+/* 💬 request for improvement: screenshot + spoken request, sent through the phone's share menu */
+let fbShot=null,fbRec=null,fbOn=false,fbBase="";
+function loadH2C(){return window.html2canvas?Promise.resolve():new Promise((r,j)=>{const sc=document.createElement("script");sc.src="html2canvas.min.js";sc.onload=r;sc.onerror=j;document.head.appendChild(sc)})}
+function fbCtx(){const inS=$("ses").classList.contains("on"),c=inS&&Q[qi],w=c&&c.w,un=units();
+  const st=w&&un[w.u]?un[w.u].n:c&&c.t==="dlg"?U[c.u].n:null;
+  return{st,word:w?w.ru:null,he:w?w.he:null,card:c?(c.t+(c.two?"/2":"")):(inS?"":"מסך הבית"),pos:inS?(qi+1)+"/"+Q.length:"",ver:$("ver").textContent}}
+async function openFb(){$("toast").classList.remove("on");
+  fbShot=null;const ctx=fbCtx();
+  try{await loadH2C();const cv=await html2canvas(document.body,{x:scrollX,y:scrollY,width:innerWidth,height:innerHeight,scale:Math.min(2,devicePixelRatio||1),logging:false,useCORS:true,ignoreElements:e=>e.id==="fbk"||e.id==="toast"});
+    fbShot=await new Promise(r=>cv.toBlob(r,"image/png"))}catch(e){fbShot=null}
+  sheet(`<h3 style="margin:0">💬 בקשה לשיפור</h3><p class="note">לחץ על הכפתור ודבר. אני כותב את מה שאתה אומר, ואפשר גם לתקן בהקלדה.</p>
+  <button class="fbmic" id="fbM">${MIC}<span>לחץ ודבר</span></button>
+  <textarea id="fbT" placeholder="מה היית רוצה לשפר כאן?"></textarea>
+  <div class="fbatt">${fbShot?`<img id="fbI" alt="צילום מסך">`:""}<div><b style="font-size:13px">מצורף אוטומטית</b><br>${fbShot?'<span class="chip">📷 צילום מסך</span>':""}${ctx.st?`<span class="chip">🚇 ${esc(ctx.st)}</span>`:""}${ctx.word?`<span class="chip">🔤 ${esc(ctx.word)}</span>`:""}<span class="chip">📱 ${esc(ctx.ver)}</span></div></div>
+  <button class="go" id="fbS">📤 שלח ל-Claude</button><p class="note" id="fbN" style="text-align:center"></p>
+  <button class="btn ghost" id="fbX" style="width:100%;margin-top:6px">ביטול</button>`);
+  if(fbShot)$("fbI").src=URL.createObjectURL(fbShot);
+  $("fbM").onclick=fbMic;$("fbX").onclick=()=>{fbStop();closeSheet()};$("fbS").onclick=()=>fbSend(ctx);
+  fbMic();
+}
+function fbStop(){fbOn=false;try{fbRec&&fbRec.stop()}catch(e){}fbRec=null;const m=$("fbM");if(m){m.classList.remove("rec");m.innerHTML=MIC+"<span>לחץ ודבר (אפשר להוסיף)</span>"}}
+function fbMic(){
+  if(fbOn){fbStop();return}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const m=$("fbM");
+  if(!SR){m.innerHTML="<span>המיקרופון לא זמין כאן, אפשר להקליד</span>";return}
+  if(typeof dictOpen!=="undefined"&&dictOpen){ignoreIdle=true;cancelCapture();dict.stop().catch(()=>{});dictOpen=false;dictReady=false}
+  try{speechSynthesis.cancel()}catch(e){}try{gAud&&gAud.pause()}catch(e){}
+  fbOn=true;m.classList.add("rec");m.innerHTML=MIC+"<span>רגע…</span>";fbBase=$("fbT").value.trim();
+  const go=(tries)=>{if(!fbOn)return;const r=new SR();fbRec=r;r.lang="he-IL";r.continuous=true;r.interimResults=true;
+    let fin="";r.onaudiostart=()=>{m.innerHTML=MIC+"<span>מקשיב… לחץ לעצירה</span>";try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}};
+    r.onresult=e=>{let it="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=" "+x[0].transcript.trim();else it+=x[0].transcript}$("fbT").value=(fbBase+" "+fin+" "+it).replace(/\s+/g," ").trim()};
+    r.onerror=e=>{if(e.error==="not-allowed"){fbOn=false;m.classList.remove("rec");m.innerHTML="<span>המיקרופון כבוי לדף הזה, אפשר להקליד</span>"}};
+    r.onend=()=>{fbBase=$("fbT").value.trim();if(fbOn&&tries<1&&!fin){setTimeout(()=>go(tries+1),300);return}if(fbOn)fbStop()};
+    try{r.start()}catch(e){if(tries<2)setTimeout(()=>go(tries+1),350);else fbStop()}};
+  setTimeout(()=>go(0),250);
+}
+async function fbSend(ctx){
+  fbStop();const t=$("fbT").value.trim(),n=$("fbN");if(!t&&!fbShot){n.textContent="קודם תגיד או תכתוב מה לשפר 🙂";return}
+  const text="בקשה לשיפור באפליקציית הרוסית:\n"+(t||"(ראה צילום מסך)")+"\n\n— איפה הייתי: "+[ctx.st&&"תחנה: "+ctx.st,ctx.word&&"מילה: "+ctx.word+(ctx.he?" ("+ctx.he+")":""),ctx.card&&"כרטיס: "+ctx.card,ctx.pos&&"מיקום: "+ctx.pos,ctx.ver].filter(Boolean).join(" · ");
+  const file=fbShot?new File([fbShot],"screenshot.png",{type:"image/png"}):null;
+  try{
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:"בקשה לשיפור",text,files:[file]});}
+    else if(navigator.share){await navigator.share({title:"בקשה לשיפור",text})}
+    else throw {name:"NoShare"};
+    closeSheet();toast("<b>נשלח ✓</b> תודה! אני אטפל בזה.","👍");
+  }catch(e){
+    if(e&&e.name==="AbortError"){n.textContent="השליחה בוטלה. אפשר לנסות שוב.";return}
+    try{await navigator.clipboard.writeText(text);n.innerHTML="לא נפתח תפריט שיתוף, אז <b>העתקתי את הבקשה</b>. הדבק אותה בצ'אט עם Claude."}catch(x){n.textContent="לא הצלחתי לשתף. אפשר לצלם מסך ולשלוח ידנית."}
+  }
+}
 function soloInit(){
+  $("fbk").hidden=false;$("fbk").onclick=openFb;setTimeout(()=>loadH2C().catch(()=>{}),4000);
   $("driveB").hidden=false;$("driveN").hidden=false;$("driveS").hidden=false;setDrive(!!S.drive);
   $("driveB").onclick=()=>setDrive(!S.drive);
   $("driveS").onclick=()=>{setDrive(!S.drive);if(S.drive){const c=Q[qi];if(c){const tok=++driveTok;driveCard(c,()=>{qi++;show()},tok)}}else{driveTok++;stopDict()}};
