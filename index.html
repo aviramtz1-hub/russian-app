@@ -732,7 +732,7 @@ $("askF").addEventListener("submit",async e=>{
 
     if(!r||!r.ru)throw 0;
     const ru=String(r.ru);let tr=String(r.tr||r.translit||r.transliteration||"").trim();
-    let rough=false;if(!/[\u05d0-\u05ea]/.test(tr)){tr=ruHe(ru);rough=true} /* never leave it without Hebrew letters */
+    let rough=false;if(!/[\u05d0-\u05ea]/.test(tr)||ksim(tr,ru)<.55){tr=ruHe(ru);rough=true} /* never leave it without Hebrew letters */
     const w={ru,tr,he:String(r.he||q)};if(rough)w.trq=1;
     const known=!!all().find(x=>x.ru===w.ru);
     box.className="trres";
@@ -1156,10 +1156,11 @@ function selfTry(b){if(selfOn){stopSelfRec();return}
   else{selfOn=false;b.textContent="המיקרופון לא זמין כאן"}}
 function stopSelfRec(){cancelAnimationFrame(rafId);anl=null;try{mrec&&mrec.state!=="inactive"&&mrec.stop()}catch(e){}mrec=null}
 function playMine(){if(!recReady)return false;recReady.then(u=>{if(u){recUrl=u;new Audio(u).play().catch(()=>{})}});return true}
+function checkCustom(){let n=0;S.custom.forEach(w=>{if(w.ru&&w.tr&&ksim(w.tr,w.ru)<.55){w.tr=ruHe(w.ru);w.trq=1;n++}});if(n)save();return n}
 function soloInit(){
   {const m=location.hash.match(/^#p=(.+)$/);if(m){const ok=importCode(m[1]);history.replaceState(null,"",location.pathname);setTimeout(()=>toast(ok?"<b>ההתקדמות מגרסת Claude הועברה ✓</b><br>מעכשיו ממשיכים כאן.":"<b>הקישור לא היה שלם.</b> נסה להעתיק אותו שוב מגרסת Claude.",ok?"מעולה 👍":"הבנתי"),400)}}
   $("ver").textContent="גרסת האפליקציה בטלפון (GitHub)";
-  if(!S.moved&&!Object.keys(S.items).length){const mb=$("moveBar");mb.hidden=false;mb.innerHTML='<span>למדת כבר בגרסת Claude? אפשר להעביר לכאן את ההתקדמות: פתח את גרסת Claude ← ⚙ הגדרות ← "📲 מעבר לאפליקציה בטלפון".</span><button class="btn ghost" id="mvX">הבנתי</button>';$("mvX").onclick=()=>{S.moved=1;save();mb.hidden=true}}window.__tr=exactTr;setTimeout(fixQueue,3000);addEventListener("online",fixQueue);
+  if(!S.moved&&!Object.keys(S.items).length){const mb=$("moveBar");mb.hidden=false;mb.innerHTML='<span>למדת כבר בגרסת Claude? אפשר להעביר לכאן את ההתקדמות: פתח את גרסת Claude ← ⚙ הגדרות ← "📲 מעבר לאפליקציה בטלפון".</span><button class="btn ghost" id="mvX">הבנתי</button>';$("mvX").onclick=()=>{S.moved=1;save();mb.hidden=true}}window.__tr=exactTr;setTimeout(()=>{checkCustom();fixQueue()},1500);addEventListener("online",fixQueue);
   $("chromeBar").hidden=true;S.warm=false;const wl=$("optWarm");if(wl)wl.closest("label").hidden=true;
   const sr=$("optSelfRec");if(sr)sr.closest("label").hidden=false;
   dict=webDict();if(dict){$("askMic").hidden=false;wireDict(dict)}
