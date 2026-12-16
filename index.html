@@ -149,6 +149,7 @@ header.top .note{color:rgb(255 255 255/.92)!important;opacity:1!important}header
 .bigmic svg{width:28px;height:28px;fill:currentColor}
 #sheet{position:fixed;inset:0;z-index:8;background:rgb(20 33 61/.35);display:none;align-items:flex-end;justify-content:center}
 #sheet.on{display:flex}
+#pauseO{position:fixed;inset:0;z-index:9;background:rgb(255 255 255/.96);display:none;align-items:center;justify-content:center;text-align:center;padding:24px}#pauseO.on{display:flex}#pauseO>div{width:min(100%,360px)}
 .sbox{background:var(--bg);width:min(100%,560px);max-height:88vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px))}
 .sbox h3{font-size:22px;margin:0 0 4px}
 .sbox .row{margin:12px 0}
@@ -277,9 +278,9 @@ details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:cen
     
   <p class="mh">המילון שלי</p><div class="res" id="myDict"></div>
 </div></div>
-<div id="sheet" role="dialog" aria-modal="true"><div class="sbox" id="sbox"></div></div>
+<div id="pauseO" role="dialog" aria-label="הפסקה"><div><div style="font-size:54px">⏸</div><h3 style="margin:6px 0 4px">הפסקה</h3><p class="note">הכל עצר. ממשיכים מתי שנוח.</p><button class="go" id="resumeB" style="margin-top:14px">▶ להמשיך</button></div></div><div id="sheet" role="dialog" aria-modal="true"><div class="sbox" id="sbox"></div></div>
 <div id="ses" role="dialog" aria-label="תרגול">
-  <div class="sh" style="flex-wrap:wrap"><button class="x" id="quit" aria-label="יציאה">✕</button><button class="chip" id="driveS" hidden style="padding:4px 10px">🚗</button><div class="prog"><u id="pbar" style="width:0"></u></div><span class="xp" id="pxp" dir="ltr">+0</span><p class="cnt" id="cnt"></p></div>
+  <div class="sh" style="flex-wrap:wrap"><button class="x" id="quit" aria-label="יציאה">✕</button><button class="chip" id="driveS" hidden style="padding:4px 10px">🚗</button><button class="chip" id="pauseB" style="padding:4px 10px" aria-label="הפסקה">⏸</button><div class="prog"><u id="pbar" style="width:0"></u></div><span class="xp" id="pxp" dir="ltr">+0</span><p class="cnt" id="cnt"></p></div>
   <div id="win" role="status" aria-live="polite"></div><div class="cardw" id="card"></div>
   <div class="foot"><div id="footMic"></div><button class="go" id="next" disabled>המשך</button></div>
 </div>
@@ -858,6 +859,7 @@ function flushLog(){
   const rows=LOG;LOG=[];
   if(sessRef&&dbReady)sessRef.doc(String(ts)).set({day,ts,attempts:rows}).catch(()=>{});
 }
+$("pauseB").onclick=pauseAll;$("resumeB").onclick=resumeAll;
 $("quit").onclick=()=>{karStop();closeDict();flushLog();$("ses").classList.remove("on");save();render()};
 let advance=null;
 $("next").onclick=()=>{if(advance){const f=advance;advance=null;f()}};
@@ -881,23 +883,48 @@ async function driveCard(c,nx,tok){const w=c.w,ok=()=>tok===driveTok&&driving();
   if(c.t==="dlg"){dNext(tok);return} /* conversations need the screen; they wait for a normal lesson */
   if(c.t==="intro"){await sayP("מילה חדשה","he");if(!ok())return;await sayP(w.ru);await wait(500);if(!ok())return;await sayP(w.ru,"ru",true);await wait(300);if(!ok())return;
     await sayP("זה אומר: "+w.he.split(" / ")[0]+". תגיד אחריי","he");if(!ok())return;dMic(tok);return}
-  if(c.t==="listen"){await sayP("מה זה?","he");if(!ok())return;await sayP(w.ru);await wait(2200);if(!ok())return;await sayP(w.ru,"ru",true);await wait(1200);if(!ok())return;
+  if(c.t==="listen"){await sayP("מה זה?","he");if(!ok())return;await sayP(w.ru);await wait(3500);if(!ok())return;await sayP(w.ru,"ru",true);await wait(2500);if(!ok())return;
     await sayP("זה אומר: "+w.he.split(" / ")[0],"he");await wait(700);dNext(tok);return}
   /* speak */
   await sayP("איך אומרים "+w.he.split(" / ")[0].replace(/[?.!]/g,"")+"?","he");if(!ok())return;dMic(tok);
 }
 async function driveAfter(w,sc){const tok=driveTok,c=Q[qi];if(!c||c.w!==w)return;const ok=()=>tok===driveTok&&driving();
-  if(sc<0){ /* nothing heard */
-    c.dTry=(c.dTry||0)+1;
-    if(c.dTry<2){await sayP("לא שמעתי. שוב:","he");if(!ok())return;if(c.t!=="intro")await sayP(w.ru,"ru",true);if(!ok())return;dMic(tok);return}
-    if(c.t==="speak"&&!c.dk){mark(w,false,"speak",{g:0});requeue(c)}
-    await sayP("התשובה:","he");if(!ok())return;await sayP(w.ru,"ru",true);await wait(600);dNext(tok);return}
-  await wait(2700);if(!ok())return; /* the score is on screen; hear the right answer once more, then move on */
-  if(sc<.9){await sayP(w.ru,"ru",true);await wait(400)}
-  if(!ok())return;
-  if(c.t==="speak"&&!advance&&!c.dk){mark(w,sc>=.45,"speak",{g:sc>=.75?2:sc>=.45?1:0,mic:1});if(sc<.45)requeue(c)}
-  dNext(tok);
+  if(sc<0){ /* nothing heard: once "try again", then ask: again or skip */
+    if((c.sil||0)<2){await sayP("לא שמעתי. נסה שוב","he");if(!ok())return;if(c.t==="intro"){await sayP(w.ru,"ru",true);if(!ok())return}dMic(tok);return}
+    await sayP("שוב לא שמעתי. לנסות שוב, או לדלג?","he");return}
+  await wait(1500);if(!ok())return;
+  if(sc>=.85){await sayP(sc>=.95?"מעולה, כל הכבוד!":"טוב מאוד!","he");await wait(300);dNext(tok);return}
+  if(tries<2&&!c.dk){await sayP("ננסה שוב","he");if(!ok())return;if(c.t==="intro"){await sayP(w.ru,"ru",true);if(!ok())return}dMic(tok);return}
+  if(c.t==="intro"||c.dk){await sayP(w.ru,"ru",true);await wait(500);dNext(tok);return}
+  await sayP("התשובה:","he");if(!ok())return;await sayP(w.ru,"ru",true);await wait(700);dNext(tok);
 }
+/* stop any sound now */
+function hush(){try{if(gAud){gAud.onended=gAud.onerror=null;gAud.pause()}}catch(e){}try{if(hasSS)speechSynthesis.cancel()}catch(e){}}
+/* reopen the mic for another try (no answer shown) */
+function micAgain(w){setTimeout(()=>{const m=$("mic"),c=Q[qi];if(m&&!capture&&c&&c.w===w&&!paused)m.click()},1300)}
+/* multiple choice, second miss (or no answer while driving): show the right option, no sound, then move on */
+function listenGiveUp(c,w,el,nx,auto){
+  el.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.dataset.o===w.he)x.classList.add("ok")});
+  mark(w,false,"listen");requeue(c);
+  $("rev").innerHTML=`<p class="note" style="text-align:center;font-size:17px">התשובה הנכונה מסומנת. המילה תחזור עוד רגע.</p><p class="big-tr">${trH(w.tr)}</p><p class="ru" style="text-align:center">${esc(w.ru)}</p>`;
+  ready(nx,"המשך");$("rev").scrollIntoView({block:"nearest",behavior:"smooth"});
+  if(auto){const t=driveTok;setTimeout(()=>{if(t===driveTok&&Q[qi]===c&&advance&&!paused){advance=null;nx()}},3500)}}
+/* nothing heard: first "try again" (mic reopens), then a choice: try again or skip */
+function silent(fb){const c=Q[qi],w=curW;if(!c)return;c.sil=(c.sil||0)+1;
+  if(c.sil<2){fb.innerHTML='<div class="fb">לא שמעתי. נסה שוב 🎙</div>';{const n=$("spkNote");if(n)n.textContent="לא שמעתי. נסה שוב 🎙"}if(driving())driveAfter(w,-1);else micAgain(w);return}
+  fb.innerHTML='<div class="fb">שוב לא שמעתי. לנסות שוב, או לדלג?<div class="row" style="margin-top:10px"><button class="btn" id="silR" style="flex:1">🔁 לנסות שוב</button><button class="btn ghost" id="silS" style="flex:1">⏭ לדלג</button></div></div>';
+  fb.scrollIntoView({block:"nearest",behavior:"smooth"});
+  $("silR").onclick=()=>{c.sil=1;fb.innerHTML="";const t=++driveTok;hush();const m=$("mic");if(m&&!capture)m.click()};
+  $("silS").onclick=async()=>{c.sil=0;fb.innerHTML="";const t=++driveTok;hush();const nx=()=>{qi++;show()};
+    if(c.t==="speak"&&!c.dk&&!advance){mark(w,false,"speak",{g:0});requeue(c)}
+    if(c.reveal)c.reveal();ready(nx);footMode("next");
+    if(driving()){if(c.t!=="intro")await sayP("התשובה:","he");if(t!==driveTok)return;await sayP(w.ru,"ru",true);if(t!==driveTok)return;await wait(700);dNext(t)}};
+  if(driving())driveAfter(w,-1)}
+/* ⏸ pause: everything stops until "continue" */
+let paused=false;
+function pauseAll(){paused=true;driveTok++;hush();try{cancelCapture()}catch(e){}clearTimeout(winT);$("win").classList.remove("on");karStop();$("pauseO").classList.add("on")}
+function resumeAll(){paused=false;$("pauseO").classList.remove("on");
+  if(driving()){if(advance){advance=null;qi++}show()}}
 function setDrive(on){S.drive=on?1:0;save();document.body.classList.toggle("drive",!!S.drive);
   const b=$("driveB");if(b)b.innerHTML=S.drive?"🚗 מצב נהיגה: <b>פועל</b>":"🚗 מצב נהיגה: כבוי";
   const s2=$("driveS");if(s2)s2.textContent=S.drive?"🚗 נהיגה ✓":"🚗"}
@@ -932,7 +959,7 @@ function show(){
   if(qi>=Q.length){const pend=U.findIndex((u,i)=>D[i]&&uStat(units()[i]).done&&(!S.dlg[i]||(S.dlgR[i]&&S.dlgR[i].last===0&&S.dlgR[i].day<today())));if(pend>=0&&!Q.some(x=>x.t==="dlg"))Q.push({t:"dlg",u:pend,fresh:1});else return finish()}
   karStop();kar=null;const c=Q[qi],w=c.w,el=$("card");
   const nx=()=>{qi++;show()};
-  const tok=++driveTok;if(driving())setTimeout(()=>driveCard(c,nx,tok),450);
+  const tok=++driveTok;if(driving())setTimeout(()=>{if(!paused)driveCard(c,nx,tok)},450);
   if(c.t==="dlg"){
     const d=D[c.u],opts=shuf(d.a);
     el.innerHTML=`<p class="kind">${c.fresh?"סיימת תחנה! שיחה קצרה":"שיחה"}: ${esc(U[c.u].n)}</p><p class="q">${esc(d.q)}</p>
@@ -960,7 +987,7 @@ function show(){
     $("again1").onclick=()=>say(w.ru,false,$("bp"));
     wire(w,"new");S.items[w.ru]=S.items[w.ru]||{b:0,due:today(),up:0,bad:0};gain+=5;
     ready(nx,"הבנתי");if(dict)footMode("mic");
-    scoreHook=sc=>{footMode("next");if(sc>=.9){celebrate(sc>=.97?"מושלם!":"מעולה!",Math.round(sc*100)+"% · ממשיכים לבד…",nx)}};
+    scoreHook=sc=>{footMode("next");if(driving())return;if(sc>=.85){celebrate(sc>=.95?"מעולה, כל הכבוד!":"טוב מאוד!",Math.round(sc*100)+"% · ממשיכים לבד…",nx)}else if(tries<2)micAgain(w)};
     return;
   }
   if(c.t==="listen"){
@@ -972,13 +999,18 @@ function show(){
     <div class="opts">${opts.map(o=>`<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div><div id="rev"></div>`;
     wire(w,true);
     el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
-      if(advance)return;const ok=b.dataset.o===w.he;
+      if(advance||b.disabled)return;const ok=b.dataset.o===w.he,drv=driving();
+      const t2=++driveTok;hush(); /* stop the narration: the answer is in */
+      if(!ok&&!c.miss){c.miss=1;b.classList.add("no");b.disabled=true;
+        $("rev").innerHTML='<p class="note" style="text-align:center;font-size:17px">לא בדיוק. ננסה שוב 🙂 '+(drv?"":"(אפשר ללחוץ על הרמקול)")+'</p>';
+        if(drv)(async()=>{await sayP("ננסה שוב","he");if(t2!==driveTok)return;await sayP(w.ru);await wait(7000);if(t2!==driveTok)return;
+          await sayP(w.ru,"ru",true);await wait(6000);if(t2!==driveTok)return;listenGiveUp(c,w,el,nx,true)})();
+        return}
+      if(!ok){b.classList.add("no");listenGiveUp(c,w,el,nx,drv);return}
       el.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.dataset.o===w.he)x.classList.add("ok")});
-      if(!ok){b.classList.add("no");requeue(c)}
-      mark(w,ok,"listen");
+      mark(w,true,"listen");if(c.miss)requeue(c);
       $("rev").innerHTML=`<p class="big-tr">${trH(w.tr)}</p><p class="ru" style="text-align:center">${esc(w.ru)}</p><div class="tools">${chainUI(w)}</div><div class="chn"></div>`;
-      ready(nx,ok?"נכון! המשך":"המשך (המילה תחזור עוד רגע)");
-      if(ok)celebrate("נכון! 👏",w.he,nx,2500);
+      ready(nx,"נכון! המשך");celebrate(c.miss?"נכון, בניסיון השני 👍":"נכון! 👏",w.he,nx,2500);
       $("rev").scrollIntoView({block:"nearest",behavior:"smooth"});
     });
     return;
@@ -993,7 +1025,7 @@ function show(){
   <div class="self${dict?" small":""}" id="selfB"><button class="opt" data-g="0">עוד לא</button><button class="opt" data-g="1">כמעט</button><button class="opt" data-g="2">ידעתי!</button></div>`;
   if(dict)footMode("mic");
   const reveal=()=>{if($("rev").dataset.on)return;$("rev").dataset.on=1;$("rev").innerHTML=`<button class="bigplay" id="bp" aria-label="השמע">${PLAY}</button><p class="big-tr">${trH(w.tr)}</p><p class="ru" style="text-align:center">${esc(w.ru)}</p><div class="tools"><button class="chip" id="slow2">🐢 לאט</button>${chainUI(w)}</div><div class="chn"></div>`;$("slow2").onclick=()=>say(w.ru,true,$("bp"));$("bp").onclick=()=>say(w.ru,false,$("bp"))};
-  wire(w,false,reveal);
+  c.reveal=reveal;wire(w,false);
   const hq="איך אומרים "+w.he.split(" / ")[0].replace(/[?.!]/g,"")+"?";$("heq").onclick=()=>sayHe(hq);
   /* 💡 graded hint: first syllable, then half, then the whole answer */
   $("hintB").onclick=()=>{const sy=sylPairs(w);c.hint=(c.hint||0)+1;
@@ -1006,11 +1038,13 @@ function show(){
     $("spkNote").textContent="זה בסדר! עכשיו תגיד אחריי 🎙 (המילה תחזור עוד מעט בשיעור)";$("dkB").disabled=true;$("hintB").disabled=true;
     el.querySelectorAll("[data-g]").forEach(x=>x.disabled=true);ready(nx);if(dict)footMode("mic")};
   /* the microphone decides the grade; the buttons stay as a small backup */
-  scoreHook=sc=>{if(c.dk){ready(nx);footMode("next");return}if(advance)return;let g=sc>=.75?2:sc>=.45?1:0;if((c.hint||0)>=2&&g>1)g=1;
-    if(g===0&&tries<2)return;
-    mark(w,g>0,"speak",{g,mic:1});if(g===0)requeue(c);
+  /* ≥95% excellent, ≥85% very good (accepted); below that: try again, the answer is shown only after the second miss */
+  scoreHook=sc=>{if(c.dk){ready(nx);footMode("next");return}if(advance)return;
+    if(sc<.85&&tries<2){$("spkNote").textContent="ננסה שוב. נסה להיזכר ולהגיד שוב 🎙";if(!driving())micAgain(w);return}
+    let g=sc>=.85?((tries>1||(c.hint||0)>=2)?1:2):sc>=.6?1:0;
+    mark(w,g>0,"speak",{g,mic:1});if(sc<.85)requeue(c);reveal();
     el.querySelectorAll("[data-g]").forEach(x=>x.disabled=true);el.querySelector('[data-g="'+g+'"]').classList.add(g?"ok":"no");
-    ready(nx);footMode("next");if(sc>=.9){celebrate(sc>=.97?"מושלם!":"מעולה!",Math.round(sc*100)+"% · ממשיכים לבד…",nx)}};
+    ready(nx);footMode("next");if(sc>=.85&&!driving()){celebrate(sc>=.95?"מעולה, כל הכבוד!":"טוב מאוד!",Math.round(sc*100)+"% · ממשיכים לבד…",nx)}};
   el.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{if(advance)return;reveal();const g=+b.dataset.g;mark(w,g>0,"speak",{g});if(g===0)requeue(c);el.querySelectorAll("[data-g]").forEach(x=>x.disabled=true);b.classList.add(g?"ok":"no");ready(nx);footMode("next")});
 }
 function sylPairs(w){
@@ -1196,8 +1230,9 @@ function weakWord(w,t){
 }
 function onHeardDone(){
   setMic(false);clearTimeout(recT);clearTimeout(silT);const fb=$("fb");if(!fb||!curW)return;
-  heard=dedupe(heard+" "+part);part="";tries++;
-  if(!heard.trim()){fb.innerHTML='<div class="fb">לא שמעתי טוב, אפשר שוב? קצת יותר קרוב לטלפון, ולהתחיל לדבר שנייה אחרי הלחיצה.</div>';if(driving())driveAfter(curW,-1);return}
+  heard=dedupe(heard+" "+part);part="";
+  if(!heard.trim()){silent(fb);return}
+  tries++;
   /* coaching score: 75% the final words, 25% how clearly it was understood along the way (its live guesses) */
   const match=score(curW,heard),tk=key(curW.ru);
   const clar=parts.length?parts.map(p=>{const k=key(p);return k?sim(k,tk.slice(0,Math.max(k.length,1))):1}).reduce((a,b)=>a+b,0)/parts.length:match;
@@ -1207,12 +1242,13 @@ function onHeardDone(){
   fb.innerHTML=`<div class="fb"><span class="note">זה מה שזיהיתי שאמרת:</span>${cyr?`<div class="heardhe" style="font-size:24px">${esc(ruHe(heard))}</div>`:""}<div class="live">${esc(heard)}</div>${SOLO&&recReady?'<span class="note">🔊 משמיע לך את ההקלטה שלך…</span>':cyr?'<span class="note">🔊 משמיע לך את זה…</span>':""}</div>`;
   const mine=SOLO&&playMine();if(!mine&&cyr)say(heard);
   const show=()=>{if(curW!==w||!$("fb"))return;
-    const [c,t]=sc>=.75?["good","מעולה!"]:sc>=.45?["mid","כמעט!"]:["low",tries>=2?"זה בסדר, נחזור לזה":"בוא ננסה שוב"];
+    const cc=Q[qi],hide=cc&&cc.t==="speak"&&!cc.dk&&sc<.85&&tries<2&&(cc.hint||0)<3;
+    const [c,t]=sc>=.95?["good","מעולה, כל הכבוד! 🎉"]:sc>=.85?["good","טוב מאוד! 👍"]:[sc>=.6?"mid":"low",tries>=2?"זה בסדר, הנה התשובה":"ננסה שוב 🎙"];
     const ww=sc<.9?weakWord(w,heard):null,fs=sc<.9&&cyr?focusSyl(w,heard):null;
-    $("fb").innerHTML=`<div class="fb ${c}"><b>${t}</b> <span>${Math.round(sc*100)}%</span><br><span class="note">זיהיתי:</span> <b class="heardhe">${cyr?esc(ruHe(heard)):""}</b> <span class="ru">${esc(heard)}</span>${ww?`<br><span class="note">כדאי לחזק את: <b>${trH(ww)}</b></span>`:sc<.9?`<br><span class="note">לדיוק: הדגש על <b>${esc(stress)}</b></span>`:""}<br><button class="chip" id="again" style="margin-top:8px">🔁 לשמוע את הנכון</button>${fs?` <button class="chip" id="focB" style="margin-top:8px">🎯 רק את "${esc(fs.tr)}"</button>`:""}${SOLO&&recUrl?' <button class="chip" id="mineB" style="margin-top:8px">🎧 ההקלטה שלי</button>':SOLO&&navigator.mediaDevices?' <button class="chip" id="selfB" style="margin-top:8px">🎙 להקליט ולשמוע את עצמי</button>':""}</div>`;
+    $("fb").innerHTML=`<div class="fb ${c}"><b>${t}</b> <span>${Math.round(sc*100)}%</span><br><span class="note">זיהיתי:</span> <b class="heardhe">${cyr?esc(ruHe(heard)):""}</b> <span class="ru">${esc(heard)}</span>${hide?`<br><span class="note">נסה להיזכר. 💡 רמז למעלה, אם צריך.</span><br>`:`${ww?`<br><span class="note">כדאי לחזק את: <b>${trH(ww)}</b></span>`:sc<.9?`<br><span class="note">לדיוק: הדגש על <b>${esc(stress)}</b></span>`:""}<br><button class="chip" id="again" style="margin-top:8px">🔁 לשמוע את הנכון</button>${fs?` <button class="chip" id="focB" style="margin-top:8px">🎯 רק את "${esc(fs.tr)}"</button>`:""}`}${SOLO&&recUrl?' <button class="chip" id="mineB" style="margin-top:8px">🎧 ההקלטה שלי</button>':SOLO&&navigator.mediaDevices?' <button class="chip" id="selfB" style="margin-top:8px">🎙 להקליט ולשמוע את עצמי</button>':""}</div>`;
     if($("mineB"))$("mineB").onclick=()=>new Audio(recUrl).play().catch(()=>{});
     if($("selfB"))$("selfB").onclick=()=>selfTry($("selfB"));
-    $("again").onclick=()=>say(w.ru,true);
+    if($("again"))$("again").onclick=()=>say(w.ru,true);
     if($("focB"))$("focB").onclick=()=>{const b=$("focB");b.textContent=`🎯 "${fs.tr}"… ואז כל המילה`;
       sayP(fs.ru,"ru",true).then(()=>new Promise(r=>setTimeout(r,350))).then(()=>sayP(fs.ru,"ru",true)).then(()=>new Promise(r=>setTimeout(r,450))).then(()=>sayP(fs.word,"ru",true)).then(()=>{b.textContent="🎯 עכשיו אתה, כל המילה 🎙";const m=$("mic");if(m&&!capture)m.click()})};
     if(sc>=.75){gain+=3;prog();chime()}
@@ -1222,7 +1258,6 @@ function onHeardDone(){
   };
   setTimeout(show,(SOLO&&recReady)?2600:cyr?Math.min(3500,900+heard.length*70):300);
   {const it=S.items[w.ru];if(it){it.mic=Math.round(((it.mic??sc*100)*2+sc*100)/3)}const ty=S.types.mic||(S.types.mic={ok:0,n:0,sum:0});ty.n++;ty.sum=(ty.sum||0)+Math.round(sc*100);if(sc>=.75)ty.ok++;LOG.push({ru:w.ru,t:"mic",ok:sc>=.75?1:0,sc:Math.round(sc*100),at:Date.now()})}
-  if(curCb)curCb();
 }
 
 function finish(){
@@ -1282,13 +1317,27 @@ function playMine(){if(!recReady)return false;recReady.then(u=>{if(u){recUrl=u;n
 function checkCustom(){let n=0;S.custom.forEach(w=>{if(w.ru&&w.tr&&ksim(w.tr,w.ru)<.55){w.tr=ruHe(w.ru);w.trq=1;n++}});if(n)save();return n}
 
 /* 💬 request for improvement: screenshot + spoken request, sent through the phone's share menu */
-let fbShot=null,fbRec=null,fbOn=false,fbBase="";
+let fbShot=null,fbRec=null,fbOn=false,fbBase="",fbId=0,fbWhere="",fbSaveT=0;
+/* every request is kept in the app, in case sharing gets stuck */
+function fbSave(){const t=($("fbT")||{}).value;if(!t||!t.trim())return;S.fbs=S.fbs||[];let e=S.fbs.find(x=>x.id===fbId);
+  if(!e){e={id:fbId,at:Date.now()};S.fbs.unshift(e);S.fbs=S.fbs.slice(0,40)}e.text=t.trim();e.where=fbWhere;save()}
+function fbList(){const L=S.fbs||[];const d=x=>new Date(x).toLocaleString("he-IL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
+  sheet(`<h3 style="margin:0">📝 הבקשות ששמרתי</h3><p class="note">כל בקשה שהקלטת נשמרת כאן, גם אם השליחה לא הצליחה.</p>
+  ${L.length?L.map((x,i)=>`<div class="ask" style="margin:8px 0;padding:12px"><span class="note">${d(x.at)}${x.sent?" · נשלח ✓":""}</span><p style="margin:4px 0 8px;white-space:pre-wrap">${esc(x.text)}</p><div class="row"><button class="chip" data-fs="${i}">📤 שלח שוב</button><button class="chip" data-fc="${i}">📋 העתק</button><button class="chip" data-fd="${i}">🗑 מחק</button></div></div>`).join(""):'<p class="note">עוד אין בקשות שמורות.</p>'}
+  <button class="btn ghost" id="fbLX" style="width:100%;margin-top:8px">סגור</button>`);
+  $("fbLX").onclick=closeSheet;const box=$("sbox");
+  box.querySelectorAll("[data-fd]").forEach(b=>b.onclick=()=>{S.fbs.splice(+b.dataset.fd,1);save();fbList()});
+  box.querySelectorAll("[data-fc]").forEach(b=>b.onclick=()=>{const x=L[+b.dataset.fc];navigator.clipboard.writeText(x.text+(x.where?"\n\n— "+x.where:"")).then(()=>b.textContent="הועתק ✓",()=>b.textContent="לא הצליח")});
+  box.querySelectorAll("[data-fs]").forEach(b=>b.onclick=async()=>{const x=L[+b.dataset.fs],text="בקשה לשיפור באפליקציית הרוסית:\n"+x.text+(x.where?"\n\n— "+x.where:"");
+    try{const img=await fbCompose(null,text),f=new File([img],"request.png",{type:"image/png"});
+      if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({text,files:[f]});else await navigator.share({text});x.sent=1;save();b.textContent="נשלח ✓"}
+    catch(e){if(!(e&&e.name==="AbortError"))navigator.clipboard.writeText(text).then(()=>b.textContent="הועתק ללוח ✓",()=>{})}})}
 function loadH2C(){return window.html2canvas?Promise.resolve():new Promise((r,j)=>{const sc=document.createElement("script");sc.src="html2canvas.min.js";sc.onload=r;sc.onerror=j;document.head.appendChild(sc)})}
 function fbCtx(){const inS=$("ses").classList.contains("on"),c=inS&&Q[qi],w=c&&c.w,un=units();
   const st=w&&un[w.u]?un[w.u].n:c&&c.t==="dlg"?U[c.u].n:null;
   return{st,word:w?w.ru:null,he:w?w.he:null,card:c?(({dlg:"שיחה",intro:"מילה חדשה",listen:"הבנה בשמיעה",speak:"אמירה מהזיכרון"})[c.t]||c.t)+(c.two?" (2 אפשרויות)":""):(inS?"":"מסך הבית"),pos:inS?(qi+1)+"/"+Q.length:"",ver:$("ver").textContent}}
 async function openFb(){$("toast").classList.remove("on");
-  fbShot=null;const ctx=fbCtx();
+  fbShot=null;const ctx=fbCtx();fbId=Date.now();fbWhere=[ctx.st&&"תחנה: "+ctx.st,ctx.word&&"מילה: "+ctx.word,ctx.card&&"כרטיס: "+ctx.card].filter(Boolean).join(" · ");
   try{await loadH2C();const cv=await html2canvas(document.body,{x:scrollX,y:scrollY,width:innerWidth,height:innerHeight,scale:Math.min(2,devicePixelRatio||1),logging:false,useCORS:true,onclone:d=>d.querySelectorAll("details:not([open])>*:not(summary)").forEach(e=>e.remove()),ignoreElements:e=>e.id==="fbk"||e.id==="toast"});
     fbShot=await new Promise(r=>cv.toBlob(r,"image/png"))}catch(e){fbShot=null}
   sheet(`<h3 style="margin:0">💬 בקשה לשיפור</h3><p class="note">לחץ על הכפתור ודבר. אני כותב את מה שאתה אומר, ואפשר גם לתקן בהקלדה.</p>
@@ -1296,12 +1345,13 @@ async function openFb(){$("toast").classList.remove("on");
   <textarea id="fbT" placeholder="מה היית רוצה לשפר כאן?"></textarea>
   <div class="fbatt">${fbShot?`<img id="fbI" alt="צילום מסך">`:""}<div><b style="font-size:13px">מצורף אוטומטית</b><br>${fbShot?'<span class="chip">📷 צילום מסך</span>':""}${ctx.st?`<span class="chip">🚇 ${esc(ctx.st)}</span>`:""}${ctx.word?`<span class="chip">🔤 ${esc(ctx.word)}</span>`:""}<span class="chip">📱 ${esc(ctx.ver)}</span></div></div>
   <button class="go" id="fbS">📤 שלח ל-Claude</button><p class="note" id="fbN" style="text-align:center"></p>
-  <button class="btn ghost" id="fbX" style="width:100%;margin-top:6px">ביטול</button>`);
+  <div class="row" style="margin-top:6px"><button class="btn ghost" id="fbX" style="flex:1">סגור</button><button class="btn ghost" id="fbH" style="flex:1">📝 הבקשות ששמרתי${(S.fbs||[]).length?" ("+S.fbs.length+")":""}</button></div>
+  <p class="note" style="text-align:center;margin:6px 0 0">מה שאתה אומר נשמר כאן לבד, גם אם השליחה נתקעת.</p>`);
   if(fbShot)$("fbI").src=URL.createObjectURL(fbShot);
-  $("fbM").onclick=fbMic;$("fbX").onclick=()=>{fbStop();closeSheet()};$("fbS").onclick=()=>fbSend(ctx);
+  $("fbM").onclick=fbMic;$("fbX").onclick=()=>{fbStop();fbSave();closeSheet()};$("fbH").onclick=()=>{fbStop();fbSave();fbList()};$("fbT").oninput=()=>{clearTimeout(fbSaveT);fbSaveT=setTimeout(fbSave,700)};$("fbS").onclick=()=>fbSend(ctx);
   fbMic();
 }
-function fbStop(){fbOn=false;try{fbRec&&fbRec.stop()}catch(e){}fbRec=null;const m=$("fbM");if(m){m.classList.remove("rec");m.innerHTML=MIC+"<span>לחץ ודבר (אפשר להוסיף)</span>"}}
+function fbStop(){if(fbOn)fbSave();fbOn=false;try{fbRec&&fbRec.stop()}catch(e){}fbRec=null;const m=$("fbM");if(m){m.classList.remove("rec");m.innerHTML=MIC+"<span>לחץ ודבר (אפשר להוסיף)</span>"}}
 function fbMic(){
   if(fbOn){fbStop();return}
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const m=$("fbM");
@@ -1311,9 +1361,9 @@ function fbMic(){
   fbOn=true;m.classList.add("rec");m.innerHTML=MIC+"<span>רגע…</span>";fbBase=$("fbT").value.trim();
   const go=(tries)=>{if(!fbOn)return;const r=new SR();fbRec=r;r.lang="he-IL";r.continuous=true;r.interimResults=true;
     let fin="";r.onaudiostart=()=>{m.innerHTML=MIC+"<span>מקשיב… לחץ לעצירה</span>";try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}};
-    r.onresult=e=>{let it="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=" "+x[0].transcript.trim();else it+=x[0].transcript}$("fbT").value=(fbBase+" "+fin+" "+it).replace(/\s+/g," ").trim()};
+    r.onresult=e=>{if(!$("fbT"))return;let it="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=" "+x[0].transcript.trim();else it+=x[0].transcript}$("fbT").value=(fbBase+" "+fin+" "+it).replace(/\s+/g," ").trim();clearTimeout(fbSaveT);fbSaveT=setTimeout(fbSave,700)};
     r.onerror=e=>{if(e.error==="not-allowed"){fbOn=false;m.classList.remove("rec");m.innerHTML="<span>המיקרופון כבוי לדף הזה, אפשר להקליד</span>"}};
-    r.onend=()=>{fbBase=$("fbT").value.trim();if(fbOn&&tries<1&&!fin){setTimeout(()=>go(tries+1),300);return}if(fbOn)fbStop()};
+    r.onend=()=>{const ta=$("fbT");if(ta)fbBase=ta.value.trim();else{fbOn=false;return}if(fbOn&&tries<1&&!fin){setTimeout(()=>go(tries+1),300);return}if(fbOn)fbStop()};
     try{r.start()}catch(e){if(tries<2)setTimeout(()=>go(tries+1),350);else fbStop()}};
   setTimeout(()=>go(0),250);
 }
@@ -1330,7 +1380,7 @@ async function fbCompose(shot,text){
   return await new Promise(r=>c.toBlob(r,"image/png"));
 }
 async function fbSend(ctx){
-  fbStop();const t=$("fbT").value.trim(),n=$("fbN");if(!t&&!fbShot){n.textContent="קודם תגיד או תכתוב מה לשפר 🙂";return}
+  fbStop();fbSave();const t=$("fbT").value.trim(),n=$("fbN");if(!t&&!fbShot){n.textContent="קודם תגיד או תכתוב מה לשפר 🙂";return}
   const text="בקשה לשיפור באפליקציית הרוסית:\n"+(t||"(ראה צילום מסך)")+"\n\n— איפה הייתי: "+[ctx.st&&"תחנה: "+ctx.st,ctx.word&&"מילה: "+ctx.word+(ctx.he?" ("+ctx.he+")":""),ctx.card&&"כרטיס: "+ctx.card,ctx.pos&&"מיקום: "+ctx.pos,ctx.ver].filter(Boolean).join(" · ");
   try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{})}catch(x){}
   let img=fbShot;try{img=await Promise.race([fbCompose(fbShot,text),new Promise(r=>setTimeout(()=>r(fbShot),2500))])||fbShot}catch(x){}
@@ -1339,7 +1389,7 @@ async function fbSend(ctx){
     if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:"בקשה לשיפור",text,files:[file]});}
     else if(navigator.share){await navigator.share({title:"בקשה לשיפור",text})}
     else throw {name:"NoShare"};
-    closeSheet();toast("<b>נשלח ✓</b> תודה! אני אטפל בזה.","👍");
+    {const e=(S.fbs||[]).find(x=>x.id===fbId);if(e){e.sent=1;save()}}closeSheet();toast("<b>נשלח ✓</b> תודה! אני אטפל בזה.","👍");
   }catch(e){
     if(e&&e.name==="AbortError"){n.textContent="השליחה בוטלה. אפשר לנסות שוב.";return}
     try{await navigator.clipboard.writeText(text);n.innerHTML="לא נפתח תפריט שיתוף, אז <b>העתקתי את הבקשה</b>. הדבק אותה בצ'אט עם Claude."}catch(x){n.textContent="לא הצלחתי לשתף. אפשר לצלם מסך ולשלוח ידנית."}
@@ -1352,7 +1402,7 @@ function soloInit(){
   $("driveS").onclick=()=>{setDrive(!S.drive);if(S.drive){const c=Q[qi];if(c){const tok=++driveTok;driveCard(c,()=>{qi++;show()},tok)}}else{driveTok++;stopDict()}};
   {const m=location.hash.match(/^#p=(.+)$/);if(m){const ok=importCode(m[1]);history.replaceState(null,"",location.pathname);setTimeout(()=>toast(ok?"<b>ההתקדמות מגרסת Claude הועברה ✓</b><br>מעכשיו ממשיכים כאן.":"<b>הקישור לא היה שלם.</b> נסה להעתיק אותו שוב מגרסת Claude.",ok?"מעולה 👍":"הבנתי"),400)}}
   $("ver").textContent="גרסת האפליקציה בטלפון (GitHub)";
-  if(!S.moved&&!Object.keys(S.items).length){const mb=$("moveBar");mb.hidden=false;mb.innerHTML='<span>למדת כבר בגרסת Claude? אפשר להעביר לכאן את ההתקדמות: פתח את גרסת Claude ← ⚙ הגדרות ← "📲 מעבר לאפליקציה בטלפון".</span><button class="btn ghost" id="mvX">הבנתי</button>';$("mvX").onclick=()=>{S.moved=1;save();mb.hidden=true}}window.__tr=exactTr;window.__runQ=(q)=>runQ(q.map(c=>Object.assign(c,{w:all().find(x=>x.ru===c.ru)})));setTimeout(()=>{checkCustom();fixQueue()},1500);addEventListener("online",fixQueue);
+  if(!S.moved&&!Object.keys(S.items).length){const mb=$("moveBar");mb.hidden=false;mb.innerHTML='<span>למדת כבר בגרסת Claude? אפשר להעביר לכאן את ההתקדמות: פתח את גרסת Claude ← ⚙ הגדרות ← "📲 מעבר לאפליקציה בטלפון".</span><button class="btn ghost" id="mvX">הבנתי</button>';$("mvX").onclick=()=>{S.moved=1;save();mb.hidden=true}}window.__tr=exactTr;window.__cur=()=>Q[qi];window.__S=()=>S;window.__runQ=(q)=>runQ(q.map(c=>Object.assign(c,{w:all().find(x=>x.ru===c.ru)})));setTimeout(()=>{checkCustom();fixQueue()},1500);addEventListener("online",fixQueue);
   $("chromeBar").hidden=true;S.warm=false;const wl=$("optWarm");if(wl)wl.closest("label").hidden=true;
   const sr=$("optSelfRec");if(sr)sr.closest("label").hidden=false;
   dict=webDict();if(dict){$("askMic").hidden=false;wireDict(dict)}
