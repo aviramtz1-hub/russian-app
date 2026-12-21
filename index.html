@@ -119,6 +119,7 @@ body.notr .big-tr,body.notr .tr{display:none}body.noru .ru{display:none}
 .ln.now{border-color:var(--red);background:#fff;box-shadow:0 4px 14px rgb(47 111 222/.25)}.ln.past{opacity:.55}
 .ln .w{border-radius:8px;transition:background .12s}.ln .w.on{background:var(--yel);box-shadow:0 0 0 3px var(--yel)}.ln .w.on b{background:#fff3b0}
 .ln .w.tap{outline:2px solid var(--red)}
+.opt.rd{outline:3px solid var(--red);outline-offset:2px}
 .kmenu button{display:block;width:100%;text-align:right;padding:15px 12px;font-size:17px;border-bottom:1px solid var(--line)}.kmenu button:last-child{border:0}
 .chn:empty{display:none}
 .wave.wait path{stroke:var(--line)}
@@ -830,7 +831,7 @@ function buildSession(){
   return all2.concat(later);
 }
 let isReview=false;
-function runQ(q,rev){if(dict&&S.warm!==false)openDict(ruLang()).catch(()=>{});isReview=!!rev;LOG=[];Q=q;qi=0;gain=0;stats={ok:0,tot:0};T0=Date.now();$("ses").classList.add("on");show()}
+function runQ(q,rev){lastRu=null;if(dict&&S.warm!==false)openDict(ruLang()).catch(()=>{});isReview=!!rev;LOG=[];Q=q;qi=0;gain=0;stats={ok:0,tot:0};T0=Date.now();$("ses").classList.add("on");show()}
 /* review: words from the last 3 lessons, or from the very start, weakest first */
 function reviewQ(scope){
   let pool;
@@ -883,8 +884,9 @@ async function driveCard(c,nx,tok){const w=c.w,ok=()=>tok===driveTok&&driving();
   if(c.t==="dlg"){dNext(tok);return} /* conversations need the screen; they wait for a normal lesson */
   if(c.t==="intro"){await sayP("מילה חדשה","he");if(!ok())return;await sayP(w.ru);await wait(500);if(!ok())return;await sayP(w.ru,"ru",true);await wait(300);if(!ok())return;
     await sayP("זה אומר: "+w.he.split(" / ")[0]+". תגיד אחריי","he");if(!ok())return;dMic(tok);return}
-  if(c.t==="listen"){await sayP("מה זה?","he");if(!ok())return;await sayP(w.ru);await wait(3500);if(!ok())return;await sayP(w.ru,"ru",true);await wait(2500);if(!ok())return;
-    await sayP("זה אומר: "+w.he.split(" / ")[0],"he");await wait(700);dNext(tok);return}
+  if(c.t==="listen"){await sayP("מה זה?","he");if(!ok())return;await sayP(w.ru);await wait(400);if(!ok())return;
+    if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){await wait(3500);if(!ok())return;await sayP("זה אומר: "+w.he.split(" / ")[0],"he");await wait(700);dNext(tok);return}
+    await readOpts(tok);if(!ok())return;heRound(c,w,tok);return}
   /* speak */
   await sayP("איך אומרים "+w.he.split(" / ")[0].replace(/[?.!]/g,"")+"?","he");if(!ok())return;dMic(tok);
 }
@@ -898,14 +900,55 @@ async function driveAfter(w,sc){const tok=driveTok,c=Q[qi];if(!c||c.w!==w)return
   if(c.t==="intro"||c.dk){await sayP(w.ru,"ru",true);await wait(500);dNext(tok);return}
   await sayP("התשובה:","he");if(!ok())return;await sayP(w.ru,"ru",true);await wait(700);dNext(tok);
 }
+
+/* 🚗 multiple choice by voice: the options are read in Hebrew, then the mic opens in Hebrew */
+const NUMS={"אחת":1,"אחד":1,"ראשון":1,"ראשונה":1,"1":1,"שתיים":2,"שתים":2,"שניים":2,"שנים":2,"שני":2,"שנייה":2,"2":2,"שלוש":3,"שלושה":3,"שלישי":3,"שלישית":3,"3":3,"ארבע":4,"ארבעה":4,"רביעי":4,"רביעית":4,"4":4};
+const NUMW=["אחת","שתיים","שלוש","ארבע"];
+function heN(t){return (t||"").replace(/[\u0591-\u05C7]/g,"").replace(/[^\u05D0-\u05EA0-9 ]/g," ").replace(/ך/g,"כ").replace(/ם/g,"מ").replace(/ן/g,"נ").replace(/ף/g,"פ").replace(/ץ/g,"צ").replace(/\s+/g," ").trim()}
+function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[n]}
+function heSim(heard,opt){const h=heN(heard).replace(/ /g,"");let best=0;
+  opt.split(/[\/,]|…/).map(x=>heN(x).replace(/ /g,"")).filter(Boolean).forEach(o=>{let v=1-lev(h,o)/Math.max(h.length,o.length);if(h.includes(o)&&o.length>=2)v=Math.max(v,.97);best=Math.max(best,v)});return best}
+function optEls(){return [...document.querySelectorAll("#card .opt")]}
+async function readOpts(tok){const os=optEls().filter(b=>!b.disabled);
+  for(let i=0;i<os.length;i++){if(tok!==driveTok)return;os[i].classList.add("rd");await sayP(NUMW[optEls().indexOf(os[i])]+": "+os[i].dataset.o.replace(/\s*\/\s*/g,", "),"he");os[i].classList.remove("rd")}}
+function heListen(tok){return new Promise(res=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return res(null);
+  try{if(capture)cancelCapture()}catch(e){}
+  const box=$("rev");if(box)box.innerHTML='<p class="note" style="text-align:center;font-size:17px">🎙 אמור בעברית את התשובה (או את המספר שלה)</p><p class="live" id="heLive" style="text-align:center;font-size:22px;min-height:30px"></p>';
+  const r=new SR();r.lang="he-IL";r.interimResults=true;r.continuous=false;r.maxAlternatives=1;let fin="",it="",done=false,chk=0;
+  const end=v=>{if(done)return;done=true;clearInterval(chk);try{r.abort()}catch(e){}res(v)};
+  r.onresult=e=>{it="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=" "+x[0].transcript;else it+=x[0].transcript}const l=$("heLive");if(l)l.textContent=(fin+" "+it).trim()};
+  r.onend=()=>end((fin+" "+it).trim());
+  chk=setInterval(()=>{if(tok!==driveTok)end(null)},150);setTimeout(()=>{try{r.stop()}catch(e){}},9000);
+  try{r.start();try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}catch(e){end("")}})}
+function heGrade(text,w){const os=optEls();let pick=-1,sc=0;
+  const words=heN(text).split(" ").filter(Boolean),nums=words.map(x=>NUMS[x]).filter(Boolean);
+  if(nums.length===1&&words.length<=3&&nums[0]<=os.length){pick=nums[0]-1;sc=1}
+  else os.forEach((b,i)=>{const v=heSim(text,b.dataset.o);if(v>sc){sc=v;pick=i}});
+  const right=os.findIndex(b=>b.dataset.o===w.he);return {pick,right,sc:pick===right?sc:0}}
+async function heRound(c,w,tok){const ok=()=>tok===driveTok&&driving()&&Q[qi]===c;const nx=()=>{qi++;show()};
+  const text=await heListen(tok);if(text===null||!ok())return;
+  if(!text){c.hsil=(c.hsil||0)+1;
+    if(c.hsil<2){await sayP("לא שמעתי. נסה שוב","he");if(!ok())return;heRound(c,w,tok);return}
+    $("rev").innerHTML='<div class="fb">שוב לא שמעתי. לנסות שוב, או לדלג?<div class="row" style="margin-top:10px"><button class="btn" id="hsR" style="flex:1">🔁 לנסות שוב</button><button class="btn ghost" id="hsS" style="flex:1">⏭ לדלג</button></div></div>';
+    $("hsR").onclick=()=>{c.hsil=1;const t=++driveTok;hush();readOpts(t).then(()=>{if(t===driveTok)heRound(c,w,t)})};
+    $("hsS").onclick=async()=>{c.hsil=0;const t=++driveTok;hush();listenGiveUp(c,w,$("card"),nx,false,true);await sayP("זה אומר: "+w.he.split(" / ")[0],"he");if(t!==driveTok)return;await wait(600);dNext(t)};
+    await sayP("שוב לא שמעתי. לנסות שוב, או לדלג?","he");return}
+  const g=heGrade(text,w),os=optEls();
+  if(g.sc>=.85){os.forEach(b=>{b.disabled=true;if(b.dataset.o===w.he)b.classList.add("ok")});mark(w,true,"listen");if(c.miss)requeue(c);
+    $("rev").innerHTML=`<p class="note" style="text-align:center">שמעתי: <b>${esc(text)}</b></p><p class="big-tr">${trH(w.tr)}</p><p class="ru" style="text-align:center">${esc(w.ru)}</p>`;
+    ready(nx,"נכון! המשך");const t=g.sc>=.95?"מעולה, כל הכבוד!":"טוב מאוד!";celebrate(t,w.he,()=>{},6000);await sayP(t,"he");if(!ok())return;await wait(300);dNext(tok);return}
+  if(g.pick>=0&&g.pick!==g.right){os[g.pick].classList.add("no");os[g.pick].disabled=true}
+  if(!c.miss){c.miss=1;$("rev").innerHTML=`<p class="note" style="text-align:center;font-size:17px">שמעתי: <b>${esc(text)}</b>. ננסה שוב 🙂</p>`;
+    await sayP("ננסה שוב","he");if(!ok())return;await sayP(w.ru);if(!ok())return;await readOpts(tok);if(!ok())return;heRound(c,w,tok);return}
+  listenGiveUp(c,w,$("card"),nx,false);await sayP("התשובה: "+w.he.split(" / ")[0],"he");if(!ok())return;await wait(900);dNext(tok)}
 /* stop any sound now */
 function hush(){try{if(gAud){gAud.onended=gAud.onerror=null;gAud.pause()}}catch(e){}try{if(hasSS)speechSynthesis.cancel()}catch(e){}}
 /* reopen the mic for another try (no answer shown) */
 function micAgain(w){setTimeout(()=>{const m=$("mic"),c=Q[qi];if(m&&!capture&&c&&c.w===w&&!paused)m.click()},1300)}
 /* multiple choice, second miss (or no answer while driving): show the right option, no sound, then move on */
-function listenGiveUp(c,w,el,nx,auto){
+function listenGiveUp(c,w,el,nx,auto,noMark){
   el.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.dataset.o===w.he)x.classList.add("ok")});
-  mark(w,false,"listen");requeue(c);
+  if(!noMark){mark(w,false,"listen");requeue(c)}
   $("rev").innerHTML=`<p class="note" style="text-align:center;font-size:17px">התשובה הנכונה מסומנת. המילה תחזור עוד רגע.</p><p class="big-tr">${trH(w.tr)}</p><p class="ru" style="text-align:center">${esc(w.ru)}</p>`;
   ready(nx,"המשך");$("rev").scrollIntoView({block:"nearest",behavior:"smooth"});
   if(auto){const t=driveTok;setTimeout(()=>{if(t===driveTok&&Q[qi]===c&&advance&&!paused){advance=null;nx()}},3500)}}
@@ -921,7 +964,7 @@ function silent(fb){const c=Q[qi],w=curW;if(!c)return;c.sil=(c.sil||0)+1;
     if(driving()){if(c.t!=="intro")await sayP("התשובה:","he");if(t!==driveTok)return;await sayP(w.ru,"ru",true);if(t!==driveTok)return;await wait(700);dNext(t)}};
   if(driving())driveAfter(w,-1)}
 /* ⏸ pause: everything stops until "continue" */
-let paused=false;
+let paused=false,lastRu=null;
 function pauseAll(){paused=true;driveTok++;hush();try{cancelCapture()}catch(e){}clearTimeout(winT);$("win").classList.remove("on");karStop();$("pauseO").classList.add("on")}
 function resumeAll(){paused=false;$("pauseO").classList.remove("on");
   if(driving()){if(advance){advance=null;qi++}show()}}
@@ -957,7 +1000,8 @@ function requeue(c){if(!c.rq){Q.splice(Math.min(Q.length,qi+3),0,Object.assign({
 function show(){
   clearTimeout(winT);$("win").classList.remove("on");scoreHook=null;stopDict();tries=0;cardT=Date.now();$("footMic").innerHTML="";footMode("");prog();const n=$("next");n.disabled=true;n.textContent="המשך";advance=null;
   if(qi>=Q.length){const pend=U.findIndex((u,i)=>D[i]&&uStat(units()[i]).done&&(!S.dlg[i]||(S.dlgR[i]&&S.dlgR[i].last===0&&S.dlgR[i].day<today())));if(pend>=0&&!Q.some(x=>x.t==="dlg"))Q.push({t:"dlg",u:pend,fresh:1});else return finish()}
-  karStop();kar=null;const c=Q[qi],w=c.w,el=$("card");
+  {const c0=Q[qi];if(c0&&c0.w&&lastRu===c0.w.ru){const k=Q.findIndex((x,i)=>i>qi&&(!x.w||x.w.ru!==lastRu));if(k>0)Q.splice(qi,0,Q.splice(k,1)[0])}} /* same word twice in a row: bring the next different card forward */
+  karStop();kar=null;const c=Q[qi],w=c.w,el=$("card");lastRu=w?w.ru:null;
   const nx=()=>{qi++;show()};
   const tok=++driveTok;if(driving())setTimeout(()=>{if(!paused)driveCard(c,nx,tok)},450);
   if(c.t==="dlg"){
@@ -1003,8 +1047,9 @@ function show(){
       const t2=++driveTok;hush(); /* stop the narration: the answer is in */
       if(!ok&&!c.miss){c.miss=1;b.classList.add("no");b.disabled=true;
         $("rev").innerHTML='<p class="note" style="text-align:center;font-size:17px">לא בדיוק. ננסה שוב 🙂 '+(drv?"":"(אפשר ללחוץ על הרמקול)")+'</p>';
-        if(drv)(async()=>{await sayP("ננסה שוב","he");if(t2!==driveTok)return;await sayP(w.ru);await wait(7000);if(t2!==driveTok)return;
-          await sayP(w.ru,"ru",true);await wait(6000);if(t2!==driveTok)return;listenGiveUp(c,w,el,nx,true)})();
+        if(drv)(async()=>{await sayP("ננסה שוב","he");if(t2!==driveTok)return;await sayP(w.ru);if(t2!==driveTok)return;
+          if(window.SpeechRecognition||window.webkitSpeechRecognition){await readOpts(t2);if(t2===driveTok)heRound(c,w,t2);return}
+          await wait(7000);if(t2!==driveTok)return;listenGiveUp(c,w,el,nx,true)})();
         return}
       if(!ok){b.classList.add("no");listenGiveUp(c,w,el,nx,drv);return}
       el.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.dataset.o===w.he)x.classList.add("ok")});
