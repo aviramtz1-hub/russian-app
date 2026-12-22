@@ -886,14 +886,14 @@ async function driveCard(c,nx,tok){const w=c.w,ok=()=>tok===driveTok&&driving();
     await sayP("זה אומר: "+w.he.split(" / ")[0]+". תגיד אחריי","he");if(!ok())return;dMic(tok);return}
   if(c.t==="listen"){await sayP("מה זה?","he");if(!ok())return;await sayP(w.ru);await wait(400);if(!ok())return;
     if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){await wait(3500);if(!ok())return;await sayP("זה אומר: "+w.he.split(" / ")[0],"he");await wait(700);dNext(tok);return}
-    await readOpts(tok);if(!ok())return;heRound(c,w,tok);return}
+    heRound(c,w,tok);return}
   /* speak */
   await sayP("איך אומרים "+w.he.split(" / ")[0].replace(/[?.!]/g,"")+"?","he");if(!ok())return;dMic(tok);
 }
 async function driveAfter(w,sc){const tok=driveTok,c=Q[qi];if(!c||c.w!==w)return;const ok=()=>tok===driveTok&&driving();
   if(sc<0){ /* nothing heard: once "try again", then ask: again or skip */
     if((c.sil||0)<2){await sayP("לא שמעתי. נסה שוב","he");if(!ok())return;if(c.t==="intro"){await sayP(w.ru,"ru",true);if(!ok())return}dMic(tok);return}
-    await sayP("שוב לא שמעתי. לנסות שוב, או לדלג?","he");return}
+    return}
   await wait(1500);if(!ok())return;
   if(sc>=.85){await sayP(sc>=.95?"מעולה, כל הכבוד!":"טוב מאוד!","he");await wait(300);dNext(tok);return}
   if(tries<2&&!c.dk){await sayP("ננסה שוב","he");if(!ok())return;if(c.t==="intro"){await sayP(w.ru,"ru",true);if(!ok())return}dMic(tok);return}
@@ -911,36 +911,51 @@ function heSim(heard,opt){const h=heN(heard).replace(/ /g,"");let best=0;
 function optEls(){return [...document.querySelectorAll("#card .opt")]}
 async function readOpts(tok){const os=optEls().filter(b=>!b.disabled);
   for(let i=0;i<os.length;i++){if(tok!==driveTok)return;os[i].classList.add("rd");await sayP(NUMW[optEls().indexOf(os[i])]+": "+os[i].dataset.o.replace(/\s*\/\s*/g,", "),"he");os[i].classList.remove("rd")}}
-function heListen(tok){return new Promise(res=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return res(null);
+function heListen(tok,bx,prompt){return new Promise(res=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return res(null);
   try{if(capture)cancelCapture()}catch(e){}
-  const box=$("rev");if(box)box.innerHTML='<p class="note" style="text-align:center;font-size:17px">🎙 אמור בעברית את התשובה (או את המספר שלה)</p><p class="live" id="heLive" style="text-align:center;font-size:22px;min-height:30px"></p>';
+  const box=bx||$("rev");if(box)box.innerHTML='<div class="fb listen"><div class="wave wait" id="hwave"><svg viewBox="0 0 800 40" preserveAspectRatio="none" aria-hidden="true"><g><path d="'+WAVE+'"/></g></svg></div><span class="note" id="hlst">רגע… מכין את המיקרופון</span><div class="live" id="heLive"></div></div>';
+  const lbl=prompt||"דבר עכשיו, בעברית 🎙";
   const r=new SR();r.lang="he-IL";r.interimResults=true;r.continuous=false;r.maxAlternatives=1;let fin="",it="",done=false,chk=0;
   const end=v=>{if(done)return;done=true;clearInterval(chk);try{r.abort()}catch(e){}res(v)};
-  r.onresult=e=>{it="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=" "+x[0].transcript;else it+=x[0].transcript}const l=$("heLive");if(l)l.textContent=(fin+" "+it).trim()};
+  r.onresult=e=>{it="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=" "+x[0].transcript;else it+=x[0].transcript}const l=$("heLive");if(l)l.textContent=(fin+" "+it).trim();const wv=$("hwave");if(wv){wv.classList.add("hot");clearTimeout(waveT);waveT=setTimeout(()=>wv.classList.remove("hot"),700)}const h=$("hlst");if(h)h.textContent="שומע אותך ✓"};
+  r.onaudiostart=()=>{const wv=$("hwave"),h=$("hlst");if(wv)wv.classList.remove("wait");if(h)h.textContent=lbl;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}};
   r.onend=()=>end((fin+" "+it).trim());
   chk=setInterval(()=>{if(tok!==driveTok)end(null)},150);setTimeout(()=>{try{r.stop()}catch(e){}},9000);
-  try{r.start();try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}catch(e){end("")}})}
+  try{r.start()}catch(e){end("")}})}
+/* "try again or skip?" — buttons, and the mic opens so it can be said: "לנסות שוב" / "שוב" / "לדלג" */
+async function askRetrySkip(box,tok,retry,skip,speak){
+  box.innerHTML='<div class="fb">שוב לא שמעתי. לנסות שוב, או לדלג?<div class="row" style="margin-top:10px"><button class="btn" id="rsR" style="flex:1">🔁 לנסות שוב</button><button class="btn ghost" id="rsS" style="flex:1">⏭ לדלג</button></div><div id="rsV" style="margin-top:8px"></div></div>';
+  box.scrollIntoView({block:"nearest",behavior:"smooth"});
+  const go=f=>{const t=++driveTok;hush();box.innerHTML="";f(t)};
+  $("rsR").onclick=()=>go(retry);$("rsS").onclick=()=>go(skip);
+  if(speak){await sayP("שוב לא שמעתי. לנסות שוב, או לדלג?","he");if(tok!==driveTok)return}
+  for(let k=0;k<2;k++){const v=$("rsV");if(!v||tok!==driveTok)return;
+    const t=await heListen(tok,v,'אמור "שוב" או "דלג" 🎙');if(t===null||tok!==driveTok)return;const n=heN(t);
+    if(/דלג|הלאה|הבא|תעביר|לעבור/.test(n)){go(skip);return}
+    if(/שוב|לנסות|ננסה|נעשה|עוד פעמ|כנ|אוקי/.test(n)){go(retry);return}
+    if(v)v.innerHTML=t?'<p class="note" style="text-align:center">לא הבנתי. אפשר ללחוץ על כפתור.</p>':""}}
 function heGrade(text,w){const os=optEls();let pick=-1,sc=0;
   const words=heN(text).split(" ").filter(Boolean),nums=words.map(x=>NUMS[x]).filter(Boolean);
   if(nums.length===1&&words.length<=3&&nums[0]<=os.length){pick=nums[0]-1;sc=1}
   else os.forEach((b,i)=>{const v=heSim(text,b.dataset.o);if(v>sc){sc=v;pick=i}});
   const right=os.findIndex(b=>b.dataset.o===w.he);return {pick,right,sc:pick===right?sc:0}}
-async function heRound(c,w,tok){const ok=()=>tok===driveTok&&driving()&&Q[qi]===c;const nx=()=>{qi++;show()};
-  const text=await heListen(tok);if(text===null||!ok())return;
+async function heRound(c,w,tok){const ok=()=>tok===driveTok&&driving()&&Q[qi]===c;const nx=()=>{qi++;show()},free=!c.opts,he1=w.he.split(" / ")[0];
+  const text=await heListen(tok,$("rev"),free?"מה זה אומר? אמור בעברית 🎙":"אמור את התשובה, או את המספר שלה 🎙");if(text===null||!ok())return;
   if(!text){c.hsil=(c.hsil||0)+1;
     if(c.hsil<2){await sayP("לא שמעתי. נסה שוב","he");if(!ok())return;heRound(c,w,tok);return}
-    $("rev").innerHTML='<div class="fb">שוב לא שמעתי. לנסות שוב, או לדלג?<div class="row" style="margin-top:10px"><button class="btn" id="hsR" style="flex:1">🔁 לנסות שוב</button><button class="btn ghost" id="hsS" style="flex:1">⏭ לדלג</button></div></div>';
-    $("hsR").onclick=()=>{c.hsil=1;const t=++driveTok;hush();readOpts(t).then(()=>{if(t===driveTok)heRound(c,w,t)})};
-    $("hsS").onclick=async()=>{c.hsil=0;const t=++driveTok;hush();listenGiveUp(c,w,$("card"),nx,false,true);await sayP("זה אומר: "+w.he.split(" / ")[0],"he");if(t!==driveTok)return;await wait(600);dNext(t)};
-    await sayP("שוב לא שמעתי. לנסות שוב, או לדלג?","he");return}
-  const g=heGrade(text,w),os=optEls();
-  if(g.sc>=.85){os.forEach(b=>{b.disabled=true;if(b.dataset.o===w.he)b.classList.add("ok")});mark(w,true,"listen");if(c.miss)requeue(c);
+    askRetrySkip($("rev"),tok,t=>{c.hsil=1;(c.opts?readOpts(t):sayP(w.ru)).then(()=>{if(t===driveTok)heRound(c,w,t)})},
+      async t=>{c.hsil=0;listenGiveUp(c,w,$("card"),nx,false,true);await sayP("זה אומר: "+he1,"he");if(t!==driveTok)return;await wait(600);dNext(t)},true);return}
+  const os=optEls(),g=free?{sc:heSim(text,w.he),pick:-1,right:0}:heGrade(text,w);
+  if(g.sc>=.85){os.forEach(b=>{b.disabled=true;if(b.dataset.o===w.he)b.classList.add("ok")});mark(w,true,"listen");if(c.miss||c.fm)requeue(c);
     $("rev").innerHTML=`<p class="note" style="text-align:center">שמעתי: <b>${esc(text)}</b></p><p class="big-tr">${trH(w.tr)}</p><p class="ru" style="text-align:center">${esc(w.ru)}</p>`;
     ready(nx,"נכון! המשך");const t=g.sc>=.95?"מעולה, כל הכבוד!":"טוב מאוד!";celebrate(t,w.he,()=>{},6000);await sayP(t,"he");if(!ok())return;await wait(300);dNext(tok);return}
+  if(free){c.fm=(c.fm||0)+1;$("rev").innerHTML=`<p class="note" style="text-align:center;font-size:17px">שמעתי: <b>${esc(text)}</b>. ${c.fm<2?"ננסה שוב 🙂":"נעבור לאפשרויות"}</p>`;
+    if(c.fm<2){await sayP("ננסה שוב","he");if(!ok())return;await sayP(w.ru);if(!ok())return;heRound(c,w,tok);return}
+    c.opts=1;await sayP("בוא נעבור לאפשרויות","he");if(!ok())return;await readOpts(tok);if(!ok())return;heRound(c,w,tok);return}
   if(g.pick>=0&&g.pick!==g.right){os[g.pick].classList.add("no");os[g.pick].disabled=true}
   if(!c.miss){c.miss=1;$("rev").innerHTML=`<p class="note" style="text-align:center;font-size:17px">שמעתי: <b>${esc(text)}</b>. ננסה שוב 🙂</p>`;
     await sayP("ננסה שוב","he");if(!ok())return;await sayP(w.ru);if(!ok())return;await readOpts(tok);if(!ok())return;heRound(c,w,tok);return}
-  listenGiveUp(c,w,$("card"),nx,false);await sayP("התשובה: "+w.he.split(" / ")[0],"he");if(!ok())return;await wait(900);dNext(tok)}
+  listenGiveUp(c,w,$("card"),nx,false);await sayP("התשובה: "+he1,"he");if(!ok())return;await wait(900);dNext(tok)}
 /* stop any sound now */
 function hush(){try{if(gAud){gAud.onended=gAud.onerror=null;gAud.pause()}}catch(e){}try{if(hasSS)speechSynthesis.cancel()}catch(e){}}
 /* reopen the mic for another try (no answer shown) */
@@ -955,14 +970,10 @@ function listenGiveUp(c,w,el,nx,auto,noMark){
 /* nothing heard: first "try again" (mic reopens), then a choice: try again or skip */
 function silent(fb){const c=Q[qi],w=curW;if(!c)return;c.sil=(c.sil||0)+1;
   if(c.sil<2){fb.innerHTML='<div class="fb">לא שמעתי. נסה שוב 🎙</div>';{const n=$("spkNote");if(n)n.textContent="לא שמעתי. נסה שוב 🎙"}if(driving())driveAfter(w,-1);else micAgain(w);return}
-  fb.innerHTML='<div class="fb">שוב לא שמעתי. לנסות שוב, או לדלג?<div class="row" style="margin-top:10px"><button class="btn" id="silR" style="flex:1">🔁 לנסות שוב</button><button class="btn ghost" id="silS" style="flex:1">⏭ לדלג</button></div></div>';
-  fb.scrollIntoView({block:"nearest",behavior:"smooth"});
-  $("silR").onclick=()=>{c.sil=1;fb.innerHTML="";const t=++driveTok;hush();const m=$("mic");if(m&&!capture)m.click()};
-  $("silS").onclick=async()=>{c.sil=0;fb.innerHTML="";const t=++driveTok;hush();const nx=()=>{qi++;show()};
+  askRetrySkip(fb,driveTok,t=>{c.sil=1;const m=$("mic");if(m&&!capture)m.click()},async t=>{c.sil=0;const nx=()=>{qi++;show()};
     if(c.t==="speak"&&!c.dk&&!advance){mark(w,false,"speak",{g:0});requeue(c)}
     if(c.reveal)c.reveal();ready(nx);footMode("next");
-    if(driving()){if(c.t!=="intro")await sayP("התשובה:","he");if(t!==driveTok)return;await sayP(w.ru,"ru",true);if(t!==driveTok)return;await wait(700);dNext(t)}};
-  if(driving())driveAfter(w,-1)}
+    if(driving()){if(c.t!=="intro")await sayP("התשובה:","he");if(t!==driveTok)return;await sayP(w.ru,"ru",true);if(t!==driveTok)return;await wait(700);dNext(t)}},driving())}
 /* ⏸ pause: everything stops until "continue" */
 let paused=false,lastRu=null;
 function pauseAll(){paused=true;driveTok++;hush();try{cancelCapture()}catch(e){}clearTimeout(winT);$("win").classList.remove("on");karStop();$("pauseO").classList.add("on")}
@@ -1048,7 +1059,7 @@ function show(){
       if(!ok&&!c.miss){c.miss=1;b.classList.add("no");b.disabled=true;
         $("rev").innerHTML='<p class="note" style="text-align:center;font-size:17px">לא בדיוק. ננסה שוב 🙂 '+(drv?"":"(אפשר ללחוץ על הרמקול)")+'</p>';
         if(drv)(async()=>{await sayP("ננסה שוב","he");if(t2!==driveTok)return;await sayP(w.ru);if(t2!==driveTok)return;
-          if(window.SpeechRecognition||window.webkitSpeechRecognition){await readOpts(t2);if(t2===driveTok)heRound(c,w,t2);return}
+          if(window.SpeechRecognition||window.webkitSpeechRecognition){c.opts=1;await readOpts(t2);if(t2===driveTok)heRound(c,w,t2);return}
           await wait(7000);if(t2!==driveTok)return;listenGiveUp(c,w,el,nx,true)})();
         return}
       if(!ok){b.classList.add("no");listenGiveUp(c,w,el,nx,drv);return}
@@ -1144,7 +1155,7 @@ function openDict(lang){
 function closeDict(){capture=false;clearTimeout(recT);clearTimeout(silT);if(dict&&dictOpen){dict.stop().catch(()=>{})}dictOpen=false;dictReady=false}
 function cancelCapture(){if(SOLO)stopSelfRec();capture=false;clearTimeout(recT);clearTimeout(silT)}
 function stopDict(){cancelCapture()}
-let waveT=0,silT=0;
+let waveT=0,silT=0,capT=0;
 const WAVE="M0 20 Q12.5 2 25 20"+" T"+[...Array(31)].map((_,i)=>(50+i*25)+" 20").join(" T");
 /* auto-stop: once words were heard, 1 s with no new words ends the answer */
 function silence(){clearTimeout(silT);silT=setTimeout(endCapture,1000)}
@@ -1162,8 +1173,9 @@ function toggleRec(w,cb){
   if(capture){endCapture();return}
   heard="";part="";parts=[];curW=w;curCb=cb;capture=true;setMic(true);liveBox();
   if(SOLO&&!isAndroid)startSelfRec();
-  if(!dictOpen)openDict(ruLang()).catch(micErr);else if(dictReady)micReadyUI();
-  clearTimeout(recT);recT=setTimeout(endCapture,10000);
+  capT=Date.now();if(SOLO){dictOpen=false;dictReady=false}
+  if(!dictOpen)openDict(ruLang()).catch(e=>{if(SOLO&&capture&&e&&e.code!=="not_granted")setTimeout(()=>{if(capture){dictOpen=false;openDict(ruLang()).catch(micErr)}},400);else micErr(e)});else if(dictReady)micReadyUI();
+  clearTimeout(recT);recT=setTimeout(endCapture,SOLO?13000:10000);
 }
 function endCapture(){if(!capture)return;capture=false;clearTimeout(recT);clearTimeout(silT);if(SOLO){stopSelfRec();if(dictOpen&&dmode==="ru")dict.stop().catch(()=>{})}onHeardDone()}
 function setMic(on){const m=$("mic");if(!m)return;m.classList.toggle("rec",on);m.querySelector("span").textContent=on?"מקשיב… לחץ לעצירה":"הקלט אותי"}
@@ -1324,13 +1336,14 @@ function webDict(){
   let rec=null,err=null,state="idle";const hP=[],hF=[],hS=[];const emit=(a,x)=>a.forEach(f=>{try{f(x)}catch(e){}});
   return{
     start(o){const L=o&&o.language;err=null;
-      rec=new SR();rec.lang=L==="he"?"he-IL":L==="ru"?"ru-RU":(S.ruOff?"he-IL":"ru-RU");rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
-      rec.onaudiostart=()=>{state="listening";emit(hS,{state})};
-      rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)emit(hF,{text:" "+r[0].transcript.trim()});else interim+=r[0].transcript}emit(hP,{text:interim.trim()})};
-      rec.onerror=e=>{err=e.error};
-      rec.onend=()=>{state="idle";emit(hS,{state,reason:err==="not-allowed"||err==="service-not-allowed"?"not_granted":err&&err!=="no-speech"&&err!=="aborted"?"upstream_error":"stopped"})};
+      if(rec){const o=rec;o.onaudiostart=o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}
+      const me=new SR();rec=me;me.lang=L==="he"?"he-IL":L==="ru"?"ru-RU":(S.ruOff?"he-IL":"ru-RU");me.continuous=false;me.interimResults=true;me.maxAlternatives=1;
+      me.onaudiostart=()=>{if(rec!==me)return;state="listening";emit(hS,{state})};
+      me.onresult=e=>{if(rec!==me)return;let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)emit(hF,{text:" "+r[0].transcript.trim()});else interim+=r[0].transcript}emit(hP,{text:interim.trim()})};
+      me.onerror=e=>{if(rec===me)err=e.error};
+      me.onend=()=>{if(rec!==me)return;state="idle";emit(hS,{state,reason:err==="not-allowed"||err==="service-not-allowed"?"not_granted":err&&err!=="no-speech"&&err!=="aborted"?"upstream_error":"stopped"})};
       state="starting";emit(hS,{state});
-      return new Promise((res,rej)=>{try{rec.start()}catch(e){rej({code:"upstream_error"});return}
+      return new Promise((res,rej)=>{try{me.start()}catch(e){rej({code:"upstream_error"});return}
         const t=setInterval(()=>{if(state==="listening"){clearInterval(t);res()}else if(state==="idle"){clearInterval(t);rej({code:err==="not-allowed"?"not_granted":"upstream_error"})}},40)})},
     stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()},
     onPartial:f=>hP.push(f),onFinal:f=>hF.push(f),onState:f=>hS.push(f)};
@@ -1467,7 +1480,7 @@ function wireDict(d){
       if(state==="idle"){const wasRu=dmode==="ru";dictOpen=false;dictReady=false;
         if(reason==="unavailable"&&wasRu&&!S.ruOff){S.ruOff=1;save()}
         if(dmode==="ask"){askDone();return}
-        if(capture)endCapture()}
+        if(capture){if(SOLO&&dmode==="ru"&&!dedupe(heard+" "+part).trim()&&Date.now()-capT<11000&&reason!=="not_granted"){setTimeout(()=>{if(capture&&!dictOpen)openDict(ruLang()).catch(micErr)},150);return}endCapture()}}
     });
 }
 /* platform capabilities, lit up when they arrive */
