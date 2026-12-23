@@ -47,6 +47,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-of
 .st.cur .dot{background:var(--yel);border-color:var(--red);color:#2a1d00;box-shadow:0 0 0 5px color-mix(in srgb,var(--yel) 35%,transparent)}
 .st .nm{font-weight:700}.st small{display:block;color:var(--mut);font-size:13px;font-weight:400}
 .st .pc{font-size:14px;color:var(--mut);white-space:nowrap}
+.st .bar{display:block;max-width:220px}.st .bar u{display:block}
+.st small.togo{display:block;margin-top:4px;color:var(--red2);font-weight:600}
 .bar{height:6px;border-radius:9px;background:var(--line);margin-top:5px;overflow:hidden;max-width:180px}.bar u{display:block;height:100%;background:var(--red);text-decoration:none}
 .ask{background:var(--card);border-radius:20px;padding:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -657,8 +659,12 @@ function render(){
   const showN=Math.max(...op.filter(i=>i<U.length))+1;
   $("metro").innerHTML=us.map((u,i)=>{if(i===U.length&&showN+1<U.length)return "</details>"+stHtml(u,i);return stHtml(u,i)}).join("")+(showN+1<U.length&&!S.custom.length?"</details>":"");
   function stHtml(u,i){const st=uStat(u),o=op.includes(i),cls=!o?"lock":st.done?"done":i===cur||u.mine?"cur":"";
-    const p=Math.round(st.k/st.n*100);
-    return (i===showN+1&&!u.mine?`<details class="more"><summary>🔒 עוד ${U.length-showN-1} תחנות בהמשך הקו (לחץ כדי לראות)</summary>`:"")+`<div class="st ${cls}" data-st="${i}" role="button" tabindex="0"><span class="dot">${u.mine?"★":i+1}</span><span><span class="nm">${esc(u.n)}</span><small>${o?esc(u.d):"נפתח כשתסיים את התחנה הקודמת"}</small>${o?`<span class="bar"><u style="width:${p}%"></u></span>`:""}</span><span class="pc">${!u.mine&&st.done?`<button class="chip" data-dlg="${i}" aria-label="שיחה">🎧 שיחה</button>`:o?st.k+"/"+st.n:"🔒"}</span></div>`}
+    const need=Math.ceil(st.n*.8),left=Math.max(0,need-st.m),unseen=st.n-st.seen,track=o&&!u.mine&&!st.done;
+    const p=track?Math.round(Math.min(st.m,need)/need*(st.seen/st.n)*100):Math.round(st.k/st.n*100);
+    const toGo=(left?`עוד ${left} מילים יציבות`:"")+(left&&unseen?" ו":"")+(unseen?`עוד ${unseen} מילים חדשות לפגוש`:"");
+    const prev=i>0?uStat(us[i-1]):null,pl=prev?Math.max(0,Math.ceil(prev.n*.8)-prev.m):0,pu=prev?prev.n-prev.seen:0;
+    const lockTxt=!o&&i===op.filter(x=>x<U.length).pop()+1&&prev?`נפתח בעוד ${pl?pl+" מילים יציבות":""}${pl&&pu?" ו-":""}${pu?pu+" מילים חדשות":""} ב"${esc(U[i-1].n)}"`:"נפתח כשתסיים את התחנה הקודמת";
+    return (i===showN+1&&!u.mine?`<details class="more"><summary>🔒 עוד ${U.length-showN-1} תחנות בהמשך הקו (לחץ כדי לראות)</summary>`:"")+`<div class="st ${cls}" data-st="${i}" role="button" tabindex="0"><span class="dot">${u.mine?"★":i+1}</span><span><span class="nm">${esc(u.n)}</span><small>${track?`<b>${Math.min(st.m,need)} מתוך ${need}</b> מילים יציבות`:o?esc(u.d):lockTxt}</small>${o?`<span class="bar"><u style="width:${p}%"></u></span>`:""}${track&&toGo?`<small class="togo">${toGo}, והתחנה הבאה נפתחת</small>`:""}</span><span class="pc">${!u.mine&&st.done?`<button class="chip" data-dlg="${i}" aria-label="שיחה">🎧 שיחה</button>`:track?Math.min(st.m,need)+"/"+need:o?st.k+"/"+st.n:"🔒"}</span></div>`}
   const seen=all().filter(w=>S.items[w.ru]);
   $("bankN").textContent=seen.length;
   renderMe(T);joy(T);
@@ -780,7 +786,7 @@ $("sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.close
 function openStation(i){
   const us=units(),u=us[i],o=unlocked().includes(i),st=uStat(u);
   const ws=u.w.map(w=>Object.assign({u:i},w));
-  sheet(`<h3>${esc(u.n)}</h3><p class="note" style="margin:0">${o?`למדת ${st.k} מתוך ${st.n}`:"התחנה עוד נעולה, אבל אפשר כבר להקשיב"}</p>
+  sheet(`<h3>${esc(u.n)}</h3><p class="note" style="margin:0">${o?`למדת ${st.k} מתוך ${st.n} · יציבות ${st.m} מתוך ${Math.ceil(st.n*.8)} שצריך<br>מילה יציבה = ענית עליה נכון בשני ימים שונים. כשמספיק מילים יציבות (וכל המילים כבר הופיעו), נפתחת התחנה הבאה.`:"התחנה עוד נעולה, אבל אפשר כבר להקשיב"}</p>
   <div class="row"><button class="btn" id="stAll">▶ השמע את כולן ברצף</button>${o?'<button class="btn y" id="stGo">תרגל רק את התחנה הזו</button>':""}</div>
   <div class="res">${ws.map(wRow).join("")}</div><div class="row"><button class="btn ghost" data-close>תודה! 👍</button></div>`);
   $("stAll").onclick=()=>speakLines(ws.map(w=>({text:w.ru,lang:"ru",rate:S.rate})),$("stAll"));
@@ -1519,7 +1525,7 @@ function soloInit(){
   $("driveS").onclick=()=>{setDrive(!S.drive);if(S.drive){const c=Q[qi];if(c){const tok=++driveTok;driveCard(c,()=>{qi++;show()},tok)}}else{driveTok++;stopDict()}};
   {const m=location.hash.match(/^#p=(.+)$/);if(m){const ok=importCode(m[1]);history.replaceState(null,"",location.pathname);setTimeout(()=>toast(ok?"<b>ההתקדמות מגרסת Claude הועברה ✓</b><br>מעכשיו ממשיכים כאן.":"<b>הקישור לא היה שלם.</b> נסה להעתיק אותו שוב מגרסת Claude.",ok?"מעולה 👍":"הבנתי"),400)}}
   $("ver").textContent="גרסת האפליקציה בטלפון (GitHub)";
-  if(!S.moved&&!Object.keys(S.items).length){const mb=$("moveBar");mb.hidden=false;mb.innerHTML='<span>למדת כבר בגרסת Claude? אפשר להעביר לכאן את ההתקדמות: פתח את גרסת Claude ← ⚙ הגדרות ← "📲 מעבר לאפליקציה בטלפון".</span><button class="btn ghost" id="mvX">הבנתי</button>';$("mvX").onclick=()=>{S.moved=1;save();mb.hidden=true}}window.__tr=exactTr;window.__cur=()=>Q[qi];window.__S=()=>S;window.__runQ=(q)=>runQ(q.map(c=>Object.assign(c,{w:all().find(x=>x.ru===c.ru)})));setTimeout(()=>{checkCustom();fixQueue()},1500);addEventListener("online",fixQueue);
+  if(!S.moved&&!Object.keys(S.items).length){const mb=$("moveBar");mb.hidden=false;mb.innerHTML='<span>למדת כבר בגרסת Claude? אפשר להעביר לכאן את ההתקדמות: פתח את גרסת Claude ← ⚙ הגדרות ← "📲 מעבר לאפליקציה בטלפון".</span><button class="btn ghost" id="mvX">הבנתי</button>';$("mvX").onclick=()=>{S.moved=1;save();mb.hidden=true}}window.__tr=exactTr;window.__cur=()=>Q[qi];window.__units=units;window.__render=render;window.__S=()=>S;window.__runQ=(q)=>runQ(q.map(c=>Object.assign(c,{w:all().find(x=>x.ru===c.ru)})));setTimeout(()=>{checkCustom();fixQueue()},1500);addEventListener("online",fixQueue);
   $("chromeBar").hidden=true;S.warm=false;const wl=$("optWarm");if(wl)wl.closest("label").hidden=true;
   const sr=$("optSelfRec");if(sr)sr.closest("label").hidden=false;
   dict=webDict();if(dict){$("askMic").hidden=false;wireDict(dict)}
