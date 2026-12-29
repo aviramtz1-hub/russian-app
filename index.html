@@ -1360,11 +1360,17 @@ const ALT={"да":["the","duh","dah","da","that","dar","דה","דא","דע"],"н
 /* Chrome often writes numbers as digits ("6" for шесть): turn them back into words */
 const RU1=["ноль","один","два","три","четыре","пять","шесть","семь","восемь","девять","десять","одиннадцать","двенадцать","тринадцать","четырнадцать","пятнадцать","шестнадцать","семнадцать","восемнадцать","девятнадцать"],
   RU10=["","","двадцать","тридцать","сорок","пятьдесят","шестьдесят","семьдесят","восемьдесят","девяносто"],RU100=["","сто","двести","триста","четыреста","пятьсот","шестьсот","семьсот","восемьсот","девятьсот"];
-function ruNum(n){if(n<20)return RU1[n];if(n<100)return RU10[Math.floor(n/10)]+(n%10?" "+RU1[n%10]:"");if(n<1000)return RU100[Math.floor(n/100)]+(n%100?" "+ruNum(n%100):"");
-  if(n<10000){const k=Math.floor(n/1000),r=n%1000;return (k===1?"тысяча":k===2?"две тысячи":k<5?ruNum(k)+" тысячи":ruNum(k)+" тысяч")+(r?" "+ruNum(r):"")}return String(n)}
-function ruDigits(t){return (t||"").replace(/\d{1,4}/g,d=>" "+ruNum(+d)+" ").replace(/\s+/g," ").trim()}
-const HE1=["אפס","אחת","שתיים","שלוש","ארבע","חמש","שש","שבע","שמונה","תשע","עשר"];
-function heDigits(t){return (t||"").replace(/\d{1,2}/g,d=>+d<=10?" "+HE1[+d]+" ":+d<20?" "+HE1[+d-10]+" עשרה ":+d%10?d:" "+["","","עשרים","שלושים","ארבעים","חמישים","שישים","שבעים","שמונים","תשעים"][+d/10]+" ")}
+function ruNum(n,fem){if(n<20)return fem&&n===1?"одна":fem&&n===2?"две":RU1[n];if(n<100)return RU10[Math.floor(n/10)]+(n%10?" "+ruNum(n%10,fem):"");if(n<1000)return RU100[Math.floor(n/100)]+(n%100?" "+ruNum(n%100,fem):"");
+  if(n<1e6){const k=Math.floor(n/1000),r=n%1000,k1=k%10,k2=k%100,tw=k2>10&&k2<20?"тысяч":k1===1?"тысяча":k1>=2&&k1<=4?"тысячи":"тысяч";return (k===1?"":ruNum(k,true)+" ")+tw+(r?" "+ruNum(r,fem):"")}return String(n)}
+function ruDigits(t){return (t||"").replace(/\d{1,3}(?:[ \u00a0.,]\d{3})+(?!\d)|\d+/g,d=>{const n=+d.replace(/\D/g,"");return " "+ruNum(n)+" "})
+  .replace(/(^|\s)(один|два)\s+(тысяч)/gi,(m,p,a,b)=>p+(a.toLowerCase()==="один"?"одна":"две")+" "+b).replace(/\s+/g," ").trim()}
+const HE1=["אפס","אחת","שתיים","שלוש","ארבע","חמש","שש","שבע","שמונה","תשע","עשר"],HE10=["","עשר","עשרים","שלושים","ארבעים","חמישים","שישים","שבעים","שמונים","תשעים"],
+  HE1T=["","אחת","שתים","שלוש","ארבע","חמש","שש","שבע","שמונה","תשע"],HE100=["","מאה","מאתיים","שלוש מאות","ארבע מאות","חמש מאות","שש מאות","שבע מאות","שמונה מאות","תשע מאות"],
+  HEK=["","אלף","אלפיים","שלושת אלפים","ארבעת אלפים","חמשת אלפים","ששת אלפים","שבעת אלפים","שמונת אלפים","תשעת אלפים","עשרת אלפים"];
+function heNum(n){if(n<=10)return HE1[n];if(n<20)return HE1T[n-10]+" עשרה";if(n<100)return HE10[Math.floor(n/10)]+(n%10?" ו"+HE1[n%10]:"");
+  const tail=r=>!r?"":r<=10||(r<100&&r%10===0)?" ו"+heNum(r):" "+heNum(r);
+  if(n<1000)return HE100[Math.floor(n/100)]+tail(n%100);if(n<1e6){const k=Math.floor(n/1000);return (k<=10?HEK[k]:heNum(k)+" אלף")+tail(n%1000)}return String(n)}
+function heDigits(t){return (t||"").replace(/\d{1,3}(?:[ \u00a0.,]\d{3})+(?!\d)|\d+/g,d=>" "+heNum(+d.replace(/\D/g,""))+" ").replace(/\s+/g," ").trim()}
 function score(w,t){t=ruDigits(t);
   const h=norm(t);if(!h)return 0;
   const alts=ALT[w.ru.toLowerCase()];

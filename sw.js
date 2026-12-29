@@ -1,5 +1,5 @@
 /* Offline support. The page itself is fetched fresh when online, so a new version is used on the next open. */
-const C = "ruline-v19";
+const C = "ruline-v20";
 const AC = "ruline-audio-1"; /* recordings never change (name = hash of the text): keep them */
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
