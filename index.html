@@ -514,9 +514,11 @@ function gLines(lines,btn,ok,end){
     const a=new Audio();gAud=a;let tried=0;
     const src=()=>tried?"https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl="+lg+(l.rate&&l.rate<.7?"&ttsspeed=0.5":"")+"&q="+encodeURIComponent(t):"audio/"+gH(lg+":"+t)+".mp3";
     a.preservesPitch=!(l.pitch&&l.pitch<1);a.src=src();a.playbackRate=(l.rate||1)*(l.pitch&&l.pitch<1?.93:1);
-    a.onplaying=ok;a.onended=()=>{relA(a);next()};
-    a.onerror=()=>{if(!tried){tried=1;a.src=src();a.playbackRate=(l.rate||1);a.play().catch(()=>{})}else{if(hasSS)browserLines(lines.slice(i-1),btn,ok,end);else{end();toast(NOSOUND)}}};
-    a.play().catch(()=>{})};
+    let st=0;const arm=()=>{clearTimeout(st);st=setTimeout(()=>{if(gAud===a&&!a.__on)fail()},2600)};
+    const fail=()=>{clearTimeout(st);if(gAud!==a)return;mlog("aFail"+tried);if(!tried){tried=1;a.src=src();a.playbackRate=(l.rate||1);arm();a.play().catch(e=>{if(e&&e.name!=="AbortError")fail()})}else{relA(a);gAud=null;if(hasSS)browserLines(lines.slice(i-1),btn,ok,end);else{end(false);toast(NOSOUND)}}};
+    a.onplaying=()=>{a.__on=1;clearTimeout(st);mlog("play");ok()};a.onended=()=>{clearTimeout(st);relA(a);next()};
+    if(l.near&&i===lines.length)a.ontimeupdate=()=>{if(!a.__n&&a.duration&&a.duration-a.currentTime<.3){a.__n=1;mlog("near");l.near()}};
+    a.onerror=fail;arm();a.play().catch(e=>{if(e&&e.name!=="AbortError")fail()})};
   next();
 }
 function useTts(){if(!tts)return false;if(S.voice==="browser")return false;if(S.voice==="auto")return !(hasSS&&ruVoice);return true}
@@ -528,10 +530,15 @@ function chromeA(t){return `<button class="cr" data-copylink>${t||"איך פות
 function chromeHelp(){toast(`<b>פתיחה בכרום, ב-3 צעדים:</b><br>1. לחץ "העתק קישור" למטה.<br>2. פתח את אפליקציית כרום.<br>3. לחץ על שורת הכתובת למעלה, הדבק ולחץ אנטר.<div class="lnk" dir="ltr">${ART}</div><button class="chip" id="cpy" style="margin:6px 0 0 8px">📋 העתק קישור</button>`);
   $("cpy").onclick=()=>{const b=$("cpy");(navigator.clipboard?navigator.clipboard.writeText(ART):Promise.reject()).then(()=>{b.textContent="הועתק ✓"},()=>{b.textContent="סמן את הקישור ולחץ העתק";const r=document.createRange();r.selectNodeContents(document.querySelector("#toast .lnk"));const sel=getSelection();sel.removeAllRanges();sel.addRange(r)})};clearTimeout(toastT)}
 const NOSOUND=`<b>לא הצלחתי להשמיע קול.</b><br>1. בדוק שהווליום של הטלפון לא על שקט.<br>2. אם פתחת את הדף מתוך אפליקציית Claude, פתח אותו בדפדפן כרום: ${chromeA()}.<br>3. אם זה עדיין שקט, נסה בהגדרות למטה קול אחר.`;
-function speakLines(lines,btn,done){ /* lines: [{text,lang,rate,voiceAlt,pitch}]; done: called once when it finished (or failed) */
+/* a recognizer that is still open blocks the speaker on Android: close it and give it a moment */
+let heRec=null;const MLOG=[],MT0=Date.now();function mlog(x){MLOG.push(Math.round((Date.now()-MT0)/100)/10+":"+x);if(MLOG.length>30)MLOG.shift()}window.__MLOG=MLOG;
+function freeMic(){let d=0;if(heRec){try{heRec.__end&&heRec.__end(null)}catch(e){}heRec=null;d=450}
+  if(SOLO&&dict&&dict.busy&&dict.busy()&&!capture&&dmode!=="ask"){try{dict.abort()}catch(e){}d=450}return d}
+function speakLines(lines,btn,done){const d=freeMic();if(d){if(btn)btn.classList.add("sp");setTimeout(()=>speakNow(lines,btn,done),d);return}speakNow(lines,btn,done)}
+function speakNow(lines,btn,done){ /* lines: [{text,lang,rate,voiceAlt,pitch}]; done(played): called once when it finished (or failed) */
   if(speakingBtn&&speakingBtn!==btn)speakingBtn.classList.remove("sp");speakingBtn=btn||null;if(btn)btn.classList.add("sp");
-  let fin=false;const end=()=>{if(btn)btn.classList.remove("sp");if(!fin){fin=true;if(done)done()}};let started=false;
-  const dog=setTimeout(()=>{if(!started){end();toast(NOSOUND)}},3500);
+  let fin=false,started=false;const end=v=>{if(btn)btn.classList.remove("sp");if(!fin){fin=true;if(done)done(v===false?false:started)}};
+  const dog=setTimeout(()=>{if(!started){hush();end(false);toast(NOSOUND)}},useG()?6500:3500);
   const ok=()=>{started=true;clearTimeout(dog)};
   if(useG()){gLines(lines,btn,ok,end);return}
   if(useTts()){
@@ -556,7 +563,7 @@ function browserLines(lines,btn,ok,end){
 const SLOW=()=>Math.max(.55,Math.min(.65,S.rate-.25)); /* 🐢: clearly slower than normal */
 function say(text,slow,btn){speakLines([{text,lang:"ru",rate:slow?SLOW():S.rate}],btn)}
 function sayHe(text){speakLines([{text,lang:"he",rate:1,voiceAlt:1}])}
-const sayP=(text,lang,slow)=>new Promise(r=>speakLines([{text,lang:lang||"ru",rate:lang==="he"?1:slow?SLOW():S.rate}],null,r));
+const sayP=(text,lang,slow,near)=>new Promise(r=>speakLines([{text,lang:lang||"ru",rate:lang==="he"?1:slow?SLOW():S.rate,near}],null,r));
 function playDialog(lines,btn){speakLines(lines.map((l,i)=>({text:l[0],lang:"ru",rate:S.rate,voiceAlt:i%2,pitch:i%2?.8:1.2})),btn)}
 
 /* 🎤 karaoke conversation: the line being spoken is framed, the word being spoken turns yellow */
@@ -932,24 +939,25 @@ let driveTok=0;
 const driving=()=>SOLO&&!!S.drive&&$("ses").classList.contains("on");
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function dNext(tok){if(tok!==driveTok)return;clearTimeout(winT);$("win").classList.remove("on");advance=null;qi++;show()}
-function dMic(tok){setTimeout(()=>{if(tok!==driveTok)return;const m=$("mic");if(m&&!capture)m.click()},250)}
+function dMic(tok,ms){setTimeout(()=>{if(tok!==driveTok)return;const m=$("mic");if(m&&!capture)m.click()},ms==null?60:ms)}
 async function driveCard(c,nx,tok){const w=c.w,ok=()=>tok===driveTok&&driving();
   if(c.t==="dlg"){dNext(tok);return} /* conversations need the screen; they wait for a normal lesson */
   if(c.t==="intro"){await sayP("מילה חדשה","he");if(!ok())return;await sayP(w.ru);await wait(500);if(!ok())return;await sayP(w.ru,"ru",true);await wait(300);if(!ok())return;
-    await sayP("זה אומר: "+w.he.split(" / ")[0]+". תגיד אחריי","he");if(!ok())return;dMic(tok);return}
-  if(c.t==="listen"){await sayP("מה זה?","he");if(!ok())return;await sayP(w.ru);await wait(400);if(!ok())return;
+    await sayP("זה אומר: "+w.he.split(" / ")[0]+". תגיד אחריי","he",false,()=>dMic(tok,0));if(!ok())return;dMic(tok);return}
+  if(c.t==="listen"){const q=await sayP("מה זה?","he");if(!ok())return;let pl=await sayP(w.ru);if(!ok())return;if(!pl&&q){await wait(800);if(!ok())return;pl=await sayP(w.ru);if(!ok())return}
+    if(!pl){noSnd();driveTok++;return}
     if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){await wait(3500);if(!ok())return;await sayP("זה אומר: "+w.he.split(" / ")[0],"he");await wait(700);dNext(tok);return}
     heRound(c,w,tok);return}
   /* speak */
-  await sayP("איך אומרים "+w.he.split(" / ")[0].replace(/[?.!]/g,"")+"?","he");if(!ok())return;dMic(tok);
+  await sayP("איך אומרים "+w.he.split(" / ")[0].replace(/[?.!]/g,"")+"?","he",false,()=>dMic(tok,0));if(!ok())return;dMic(tok);
 }
 async function driveAfter(w,sc){const tok=driveTok,c=Q[qi];if(!c||c.w!==w)return;const ok=()=>tok===driveTok&&driving();
   if(sc<0){ /* nothing heard: once "try again", then ask: again or skip */
-    if((c.sil||0)<2){await sayP("לא שמעתי. נסה שוב","he");if(!ok())return;if(c.t==="intro"){await sayP(w.ru,"ru",true);if(!ok())return}dMic(tok);return}
+    if((c.sil||0)<3){await sayP("לא שמעתי. ננסה שוב, או אמור דלג","he",false,c.t==="intro"?null:()=>dMic(tok,0));if(!ok())return;if(c.t==="intro"){await sayP(w.ru,"ru",true);if(!ok())return}dMic(tok);return}
     return}
   await wait(1500);if(!ok())return;
   if(sc>=.85){await sayP(sc>=.95?"מעולה, כל הכבוד!":"טוב מאוד!","he");await wait(300);dNext(tok);return}
-  if(tries<2&&!c.dk){await sayP("ננסה שוב","he");if(!ok())return;if(c.t==="intro"){await sayP(w.ru,"ru",true);if(!ok())return}dMic(tok);return}
+  if(tries<2&&!c.dk){await sayP("ננסה שוב","he",false,c.t==="intro"?null:()=>dMic(tok,0));if(!ok())return;if(c.t==="intro"){await sayP(w.ru,"ru",true);if(!ok())return}dMic(tok);return}
   if(c.t==="intro"||c.dk){await sayP(w.ru,"ru",true);await wait(500);dNext(tok);return}
   await sayP("התשובה:","he");if(!ok())return;await sayP(w.ru,"ru",true);await wait(700);dNext(tok);
 }
@@ -957,9 +965,10 @@ async function driveAfter(w,sc){const tok=driveTok,c=Q[qi];if(!c||c.w!==w)return
 /* 🚗 multiple choice by voice: the options are read in Hebrew, then the mic opens in Hebrew */
 const NUMS={"אחת":1,"אחד":1,"ראשון":1,"ראשונה":1,"1":1,"שתיים":2,"שתים":2,"שניים":2,"שנים":2,"שני":2,"שנייה":2,"2":2,"שלוש":3,"שלושה":3,"שלישי":3,"שלישית":3,"3":3,"ארבע":4,"ארבעה":4,"רביעי":4,"רביעית":4,"4":4};
 const NUMW=["אחת","שתיים","שלוש","ארבע"];
+const NUMSN={};Object.keys(NUMS).forEach(k=>NUMSN[k.replace(/ם/g,"מ").replace(/ן/g,"נ").replace(/ך/g,"כ").replace(/ף/g,"פ").replace(/ץ/g,"צ")]=NUMS[k]);
 function heN(t){return (t||"").replace(/[\u0591-\u05C7]/g,"").replace(/[^\u05D0-\u05EA0-9 ]/g," ").replace(/ך/g,"כ").replace(/ם/g,"מ").replace(/ן/g,"נ").replace(/ף/g,"פ").replace(/ץ/g,"צ").replace(/\s+/g," ").trim()}
 function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[n]}
-function heSim(heard,opt){const h=heN(heard).replace(/ /g,"");let best=0;
+function heSim(heard,opt){if(/\d/.test(heard)&&!/\d/.test(opt))heard=heDigits(heard);const h=heN(heard).replace(/ /g,"");let best=0;
   opt.split(/[\/,]|…/).map(x=>heN(x).replace(/ /g,"")).filter(Boolean).forEach(o=>{let v=1-lev(h,o)/Math.max(h.length,o.length);if(h.includes(o)&&o.length>=2)v=Math.max(v,.97);best=Math.max(best,v)});return best}
 function optEls(){return [...document.querySelectorAll("#card .opt")]}
 function voiceMC(){return SOLO&&!!(window.SpeechRecognition||window.webkitSpeechRecognition)}
@@ -971,21 +980,22 @@ function heListen(tok,bx,prompt,early){return new Promise(res=>{const SR=window.
   const box=bx||$("rev");if(box)box.innerHTML='<div class="fb listen"><div class="wave wait" id="hwave"><svg viewBox="0 0 800 40" preserveAspectRatio="none" aria-hidden="true"><g><path d="'+WAVE+'"/></g></svg></div><span class="note" id="hlst">רגע… מכין את המיקרופון</span><div class="live" id="heLive"></div></div>';
   const lbl=prompt||"דבר עכשיו, בעברית 🎙";if(box)setTimeout(()=>{try{box.scrollIntoView({block:"center",behavior:"smooth"})}catch(e){}},30);
   const r=new SR();r.lang="he-IL";r.interimResults=true;r.continuous=false;r.maxAlternatives=1;let fin="",it="",done=false,chk=0,stT=0;
-  const end=v=>{if(done)return;done=true;clearInterval(chk);clearTimeout(stT);try{r.abort()}catch(e){}res(v)};
+  const end=v=>{if(done)return;done=true;if(heRec===r)heRec=null;clearInterval(chk);clearTimeout(stT);try{r.abort()}catch(e){}res(v)};r.__end=end;heRec=r;
   r.onresult=e=>{it="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=" "+x[0].transcript;else it+=x[0].transcript}const cur=(fin+" "+it).trim(),l=$("heLive");if(l)l.textContent=cur;clearTimeout(stT);
     if(early&&cur&&early(cur)){stT=setTimeout(()=>end(cur),200)}else if(cur)stT=setTimeout(()=>end((fin+" "+it).trim()),900);const wv=$("hwave");if(wv){wv.classList.add("hot");clearTimeout(waveT);waveT=setTimeout(()=>wv.classList.remove("hot"),700)}const h=$("hlst");if(h)h.textContent="שומע אותך ✓"};
-  r.onaudiostart=()=>{started=true;const wv=$("hwave"),h=$("hlst");if(wv){wv.classList.remove("wait");const f=wv.closest(".fb");if(f)f.classList.add("on")}if(h)h.textContent=lbl;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}};
-  r.onend=()=>{if(restarting)return;end((fin+" "+it).trim())};
+  r.onerror=e=>mlog("Herr-"+e.error);r.onaudiostart=()=>{mlog("Haud");started=true;const wv=$("hwave"),h=$("hlst");if(wv){wv.classList.remove("wait");const f=wv.closest(".fb");if(f)f.classList.add("on")}if(h)h.textContent=lbl;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}};
+  r.onend=()=>{mlog("Hend"+(fin||it?"+":"0"));if(restarting)return;end((fin+" "+it).trim())};
   chk=setInterval(()=>{if(tok!==driveTok)end(null)},150);setTimeout(()=>{try{r.stop()}catch(e){}},9000);
-  let started=false,tries=0,restarting=false;const go=()=>{restarting=false;if(done)return;try{r.start()}catch(e){end("");return}
+  let started=false,tries=0,restarting=false;const go=()=>{restarting=false;if(done)return;mlog("H+");try{r.start()}catch(e){mlog("Hthrow");end("");return}
     setTimeout(()=>{if(!done&&!started&&tries<1){tries++;restarting=true;try{r.abort()}catch(e){}setTimeout(go,300)}},3000)};
-  setTimeout(go,250)})}
+  setTimeout(go,60)})}
 /* "try again or skip?" — buttons, and the mic opens so it can be said: "לנסות שוב" / "שוב" / "לדלג" */
-async function askRetrySkip(box,tok,retry,skip,speak){
+async function askRetrySkip(box,tok,retry,skip,speak,noMic){
   box.innerHTML='<div class="fb">שוב לא שמעתי. לנסות שוב, או לדלג?<div class="row" style="margin-top:10px"><button class="btn" id="rsR" style="flex:1">🔁 לנסות שוב</button><button class="btn ghost" id="rsS" style="flex:1">⏭ לדלג</button></div><div id="rsV" style="margin-top:8px"></div></div>';
   box.scrollIntoView({block:"nearest",behavior:"smooth"});
   const go=f=>{const t=++driveTok;hush();box.innerHTML="";f(t)};
   $("rsR").onclick=()=>go(retry);$("rsS").onclick=()=>go(skip);
+  if(noMic){box.querySelector(".fb").firstChild.textContent="לא שמעתי שלוש פעמים, אז עצרתי. לחץ: לנסות שוב, או לדלג.";if(speak)await sayP("לא שמעתי שלוש פעמים. אני מחכה שתלחץ","he");return}
   if(speak){await sayP("שוב לא שמעתי. לנסות שוב, או לדלג?","he");if(tok!==driveTok)return}
   for(let k=0;k<2;k++){const v=$("rsV");if(!v||tok!==driveTok)return;
     const t=await heListen(tok,v,'אמור "שוב" או "דלג" 🎙',x=>/דלג|הלאה|הבא|שוב|לנסות|ננסה|נעשה/.test(heN(x)));if(t===null||tok!==driveTok)return;const n=heN(t);
@@ -993,18 +1003,21 @@ async function askRetrySkip(box,tok,retry,skip,speak){
     if(/שוב|לנסות|ננסה|נעשה|עוד פעמ|כנ|אוקי/.test(n)){go(retry);return}
     if(v)v.innerHTML=t?'<p class="note" style="text-align:center">לא הבנתי. אפשר ללחוץ על כפתור.</p>':""}}
 function heGrade(text,w){const os=optEls();let pick=-1,sc=0;
-  const words=heN(text).split(" ").filter(Boolean),nums=words.map(x=>NUMS[x]).filter(Boolean);
+  const words=heN(text).split(" ").filter(Boolean),nums=words.map(x=>NUMS[x]||NUMSN[x]).filter(Boolean);
   if(nums.length===1&&words.length<=3&&nums[0]<=os.length){pick=nums[0]-1;sc=1}
   else os.forEach((b,i)=>{const v=heSim(text,b.dataset.o);if(v>sc){sc=v;pick=i}});
   const right=os.findIndex(b=>b.dataset.o===w.he);return {pick,right,sc:pick===right?sc:0}}
 /* multiple choice by voice, in both modes. Driving: everything is also said out loud. Otherwise: text only, nothing plays by itself. */
+function noSnd(){const r=$("rev");if(r)r.innerHTML='<p class="note" style="text-align:center;font-size:17px">🔇 לא הצלחתי להשמיע את המילה, אז לא פתחתי מיקרופון. לחץ שוב על הרמקול.</p>'}
 async function heRound(c,w,tok){const drv=driving(),ok=()=>tok===driveTok&&Q[qi]===c&&!paused&&(drv?driving():$("ses").classList.contains("on"));
-  const nx=()=>{qi++;show()},free=!c.opts,he1=w.he.split(" / ")[0],talk=t=>drv?sayP(t,"he"):Promise.resolve(),word=()=>drv?sayP(w.ru):wait(500);
-  c.hOn=1;const text=await heListen(tok,$("rev"),free?"מה זה אומר? אמור בעברית 🎙":"אמור את התשובה, או את המספר שלה 🎙",t=>free?heSim(t,w.he)>=.85:heGrade(t,w).sc>=.85);c.hOn=0;if(text===null||!ok())return;
+  const nx=()=>{qi++;show()},free=!c.opts,he1=w.he.split(" / ")[0],talk=t=>drv?sayP(t,"he"):Promise.resolve(),word=()=>drv?sayP(w.ru).then(p=>{if(!p){noSnd();driveTok++}}):wait(500);
+  c.hOn=1;const text=await heListen(tok,$("rev"),free?"מה זה אומר? אמור בעברית 🎙":"אמור את התשובה, או את המספר שלה 🎙",t=>isSkip(t)||(free?heSim(t,w.he)>=.85:heGrade(t,w).sc>=.85));c.hOn=0;if(text===null||!ok())return;
+  const skipL=async t=>{c.hsil=0;listenGiveUp(c,w,$("card"),nx,false,true);if(!drv)return;await sayP("זה אומר: "+he1,"he");if(t!==driveTok)return;await wait(600);dNext(t)};
+  if(text&&isSkip(text)&&heSim(text,w.he)<.85){skipL(tok);return}
+  if(text)c.hsil=0;
   if(!text){c.hsil=(c.hsil||0)+1;
-    if(c.hsil<2){$("rev").innerHTML='<p class="note" style="text-align:center;font-size:17px">לא שמעתי. נסה שוב 🎙</p>';await talk("לא שמעתי. נסה שוב");if(!drv)await wait(700);if(!ok())return;heRound(c,w,tok);return}
-    askRetrySkip($("rev"),tok,t=>{c.hsil=1;(c.opts?readOpts(t):word()).then(()=>{if(t===driveTok)heRound(c,w,t)})},
-      async t=>{c.hsil=0;listenGiveUp(c,w,$("card"),nx,false,true);if(!drv)return;await sayP("זה אומר: "+he1,"he");if(t!==driveTok)return;await wait(600);dNext(t)},drv);return}
+    if(c.hsil<3){$("rev").innerHTML='<p class="note" style="text-align:center;font-size:17px">לא שמעתי. ננסה שוב, או אמור דלג 🎙</p>';await talk("לא שמעתי. ננסה שוב, או אמור דלג");if(!drv)await wait(700);if(!ok())return;heRound(c,w,tok);return}
+    askRetrySkip($("rev"),tok,t=>{c.hsil=0;(c.opts?readOpts(t):word()).then(()=>{if(t===driveTok)heRound(c,w,t)})},skipL,drv,true);return}
   const os=optEls(),g=free?{sc:heSim(text,w.he),pick:-1,right:0}:heGrade(text,w);
   if(g.sc>=.85){showOpts();os.forEach(b=>{b.disabled=true;if(b.dataset.o===w.he)b.classList.add("ok")});mark(w,true,"listen");if(c.miss||c.fm)requeue(c);
     $("rev").innerHTML=`<p class="note" style="text-align:center">שמעתי: <b>${esc(text)}</b></p><p class="big-tr">${trH(w.tr)}</p><p class="ru" style="text-align:center">${esc(w.ru)}</p>`;
@@ -1031,12 +1044,17 @@ function listenGiveUp(c,w,el,nx,auto,noMark){
   ready(nx,"המשך");$("rev").scrollIntoView({block:"nearest",behavior:"smooth"});
   if(auto){const t=driveTok;setTimeout(()=>{if(t===driveTok&&Q[qi]===c&&advance&&!paused){advance=null;nx()}},3500)}}
 /* nothing heard: first "try again" (mic reopens), then a choice: try again or skip */
-function silent(fb){const c=Q[qi],w=curW;if(!c)return;c.sil=(c.sil||0)+1;
-  if(c.sil<2){fb.innerHTML='<div class="fb">לא שמעתי. נסה שוב 🎙</div>';{const n=$("spkNote");if(n)n.textContent="לא שמעתי. נסה שוב 🎙"}if(driving())driveAfter(w,-1);else micAgain(w);return}
-  askRetrySkip(fb,driveTok,t=>{c.sil=1;const m=$("mic");if(m&&!capture)m.click()},async t=>{c.sil=0;const nx=()=>{qi++;show()};
+/* "דלג" said into the Russian mic comes back in Cyrillic or Latin letters */
+function isSkip(t){const x=(t||"").toLowerCase().replace(/[.,!?]/g," ").trim();if(!x||x.split(/\s+/).length>3)return false;
+  return /דלג|הלאה|^(д[еэяи]?л[еэяиы]?[гкх]|d[ei]?l[eia]?[gk]|dalek|пропусти?|пропуск|дальше|далее|skip|next)$/.test(x)}
+function skipSpeak(c,w,t){c.sil=0;const nx=()=>{qi++;show()};
     if(c.t==="speak"&&!c.dk&&!advance){mark(w,false,"speak",{g:0});requeue(c)}
     if(c.reveal)c.reveal();ready(nx);footMode("next");
-    if(driving()){if(c.t!=="intro")await sayP("התשובה:","he");if(t!==driveTok)return;await sayP(w.ru,"ru",true);if(t!==driveTok)return;await wait(700);dNext(t)}},driving())}
+    if(driving())(async()=>{if(c.t!=="intro")await sayP("התשובה:","he");if(t!==driveTok)return;await sayP(w.ru,"ru",true);if(t!==driveTok)return;await wait(700);dNext(t)})()}
+function silent(fb){const c=Q[qi],w=curW;if(!c)return;c.sil=(c.sil||0)+1;
+  if(c.sil<3){fb.innerHTML='<div class="fb">לא שמעתי. ננסה שוב, או אמור דלג 🎙</div>';{const n=$("spkNote");if(n)n.textContent="לא שמעתי. ננסה שוב, או אמור דלג 🎙"}if(driving())driveAfter(w,-1);else micAgain(w);return}
+  /* three silences in a row: stop the loop and wait for a tap */
+  askRetrySkip(fb,driveTok,t=>{c.sil=0;const m=$("mic");if(m&&!capture)m.click()},t=>skipSpeak(c,w,t),driving(),true)}
 /* ⏸ pause: everything stops until "continue" */
 let paused=false,lastRu=null;
 function pauseAll(){paused=true;driveTok++;hush();try{cancelCapture()}catch(e){}clearTimeout(winT);$("win").classList.remove("on");karStop();$("pauseO").classList.add("on")}
@@ -1116,7 +1134,7 @@ function show(){
     <div class="tools"><button class="chip" id="slow">🐢 לאט</button>${voiceMC()?'<button class="chip" id="showO">👀 הצג אפשרויות</button>':""}</div>
     <div class="opts${voiceMC()?" hid":""}">${opts.map(o=>`<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div><div id="rev"></div>`;
     wire(w,true);
-    if(voiceMC()){const go=slow=>{if(advance)return;const t=++driveTok;hush();speakLines([{text:w.ru,lang:"ru",rate:slow?SLOW():S.rate}],$("bp"),()=>{if(t===driveTok&&!advance&&!paused)heRound(c,w,t)})};
+    if(voiceMC()){const go=slow=>{if(advance)return;const t=++driveTok;hush();speakLines([{text:w.ru,lang:"ru",rate:slow?SLOW():S.rate}],$("bp"),pl=>{if(t!==driveTok||advance||paused)return;if(pl)heRound(c,w,t);else noSnd()})};
       $("bp").onclick=()=>go(false);$("slow").onclick=()=>go(true);
       $("showO").onclick=()=>{c.opts=1;showOpts();const t=++driveTok;hush();if(!advance)heRound(c,w,t)};
       $("rev").innerHTML='<p class="note" style="text-align:center;font-size:17px">לחץ על הרמקול, ואחרי המילה אמור בעברית מה זה אומר 🎙</p>'}
@@ -1339,7 +1357,15 @@ const sim=(a,b)=>!a||!b?0:1-lev(a,b)/Math.max(a.length,b.length);
 const ksim=(a,b)=>{const x=key(a),y=key(b);return Math.max(sim(x,y),.9*sim(skel(x),skel(y))*(skel(y).length?1:0))};
 /* common ways the recognizer writes short words */
 const ALT={"да":["the","duh","dah","da","that","dar","דה","דא","דע"],"нет":["night","knit","net","nyet","nate","neat","nit","ניט","נייט","נט","נאט"],"я":["ya","yeah","yah","yes","יה","יא"],"ты":["tea","tee","ti","t","טי","תי"],"мы":["me","mi","mee","מי"],"он":["on","own","oh","און","אן"],"три":["tree","three","tri","טרי"],"чай":["chai","chi","shy","tchai","צ'אי","צאי","צ'יי"],"дом":["dome","doom","dom","דום"],"там":["tom","tam","tum","תם","טם","טאם"],"рад":["rat","rot","rad","red","רד","ראד"],"сын":["seen","sin","scene","sean","סין"],"пять":["pat","pet","piat","pyat","פיאט","פיט"],"два":["dva","the va","דבה","דווה"],"кто?":["kto","k toe","קטו"],"что?":["shto","shtoh","what","שטו"],"где?":["gde","g day","גדה","גדייה"],"брат":["brat","brought","bratt","ברט","בראט"],"друг":["drug","droog","דרוג","דרוק"],"хлеб":["hleb","klep","חלב","חלפ"],"пока":["poka","pokka","pocket","poke a","פוקה","פקה"],"привет":["privet","pre vet","privyet","פריווט","פריוויט"],"спасибо":["spasibo","spa see bo","ספסיבו","ספסיבה"]};
-function score(w,t){
+/* Chrome often writes numbers as digits ("6" for шесть): turn them back into words */
+const RU1=["ноль","один","два","три","четыре","пять","шесть","семь","восемь","девять","десять","одиннадцать","двенадцать","тринадцать","четырнадцать","пятнадцать","шестнадцать","семнадцать","восемнадцать","девятнадцать"],
+  RU10=["","","двадцать","тридцать","сорок","пятьдесят","шестьдесят","семьдесят","восемьдесят","девяносто"],RU100=["","сто","двести","триста","четыреста","пятьсот","шестьсот","семьсот","восемьсот","девятьсот"];
+function ruNum(n){if(n<20)return RU1[n];if(n<100)return RU10[Math.floor(n/10)]+(n%10?" "+RU1[n%10]:"");if(n<1000)return RU100[Math.floor(n/100)]+(n%100?" "+ruNum(n%100):"");
+  if(n<10000){const k=Math.floor(n/1000),r=n%1000;return (k===1?"тысяча":k===2?"две тысячи":k<5?ruNum(k)+" тысячи":ruNum(k)+" тысяч")+(r?" "+ruNum(r):"")}return String(n)}
+function ruDigits(t){return (t||"").replace(/\d{1,4}/g,d=>" "+ruNum(+d)+" ").replace(/\s+/g," ").trim()}
+const HE1=["אפס","אחת","שתיים","שלוש","ארבע","חמש","שש","שבע","שמונה","תשע","עשר"];
+function heDigits(t){return (t||"").replace(/\d{1,2}/g,d=>+d<=10?" "+HE1[+d]+" ":+d<20?" "+HE1[+d-10]+" עשרה ":+d%10?d:" "+["","","עשרים","שלושים","ארבעים","חמישים","שישים","שבעים","שמונים","תשעים"][+d/10]+" ")}
+function score(w,t){t=ruDigits(t);
   const h=norm(t);if(!h)return 0;
   const alts=ALT[w.ru.toLowerCase()];
   if(alts){const hw=" "+h+" ";if(alts.some(a=>hw.includes(" "+norm(a)+" ")))return .85}
@@ -1355,11 +1381,13 @@ function weakWord(w,t){
   tw.forEach((x,i)=>{const b=Math.max(0,...hw.map(y=>ksim(y,x)));if(b<low){low=b;idx=i}});
   return low<.6&&trw.length===tw.length?trw[idx]:null;
 }
+function c0sil(){const c=Q[qi];if(c)c.sil=0}
 function onHeardDone(){
   setMic(false);clearTimeout(recT);clearTimeout(silT);const fb=$("fb");if(!fb||!curW)return;
-  heard=dedupe(heard+" "+part);part="";
+  heard=ruDigits(dedupe(heard+" "+part));part="";
   if(!heard.trim()){silent(fb);return}
-  tries++;
+  {const c=Q[qi];if(c&&isSkip(heard)){fb.innerHTML='<div class="fb">⏭ דילגנו</div>';skipSpeak(c,curW,++driveTok);return}}
+  c0sil();tries++;
   /* coaching score: 75% the final words, 25% how clearly it was understood along the way (its live guesses) */
   const match=score(curW,heard),tk=key(curW.ru);
   const clar=parts.length?parts.map(p=>{const k=key(p);return k?sim(k,tk.slice(0,Math.max(k.length,1))):1}).reduce((a,b)=>a+b,0)/parts.length:match;
@@ -1410,14 +1438,15 @@ function webDict(){
     start(o){const L=o&&o.language;err=null;
       if(rec){const o=rec;o.onaudiostart=o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}
       const me=new SR();rec=me;me.lang=L==="he"?"he-IL":L==="ru"?"ru-RU":(S.ruOff?"he-IL":"ru-RU");me.continuous=false;me.interimResults=true;me.maxAlternatives=1;
-      me.onaudiostart=()=>{if(rec!==me)return;state="listening";emit(hS,{state})};
+      mlog("R+"+me.lang.slice(0,2));me.onaudiostart=()=>{mlog("Raud");if(rec!==me)return;state="listening";emit(hS,{state})};
       me.onresult=e=>{if(rec!==me)return;let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)emit(hF,{text:" "+r[0].transcript.trim(),conf:r[0].confidence});else interim+=r[0].transcript}emit(hP,{text:interim.trim()})};
-      me.onerror=e=>{if(rec===me)err=e.error};
-      me.onend=()=>{if(rec!==me)return;state="idle";emit(hS,{state,reason:err==="not-allowed"||err==="service-not-allowed"?"not_granted":err&&err!=="no-speech"&&err!=="aborted"?"upstream_error":"stopped"})};
+      me.onerror=e=>{mlog("Rerr-"+e.error);if(rec===me)err=e.error};
+      me.onend=()=>{mlog("Rend");if(rec!==me)return;state="idle";emit(hS,{state,reason:err==="not-allowed"||err==="service-not-allowed"?"not_granted":err&&err!=="no-speech"&&err!=="aborted"?"upstream_error":"stopped"})};
       state="starting";emit(hS,{state});
       return new Promise((res,rej)=>{try{me.start()}catch(e){rej({code:"upstream_error"});return}
         const t=setInterval(()=>{if(state==="listening"){clearInterval(t);res()}else if(state==="idle"){clearInterval(t);rej({code:err==="not-allowed"?"not_granted":"upstream_error"})}},40)})},
     stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()},
+    busy(){return state!=="idle"},abort(){if(rec){const o=rec;rec=null;o.onaudiostart=o.onresult=o.onerror=o.onend=null;try{o.abort()}catch(e){}}if(state!=="idle"){state="idle";emit(hS,{state,reason:"stopped"})}},
     onPartial:f=>hP.push(f),onFinal:f=>hF.push(f),onState:f=>hS.push(f)};
 }
 /* your own voice: record it alongside recognition, draw the real level, play it back */
@@ -1512,7 +1541,7 @@ async function fbCompose(shot,text){
 }
 async function fbSend(ctx){
   fbStop();fbSave();const t=$("fbT").value.trim(),n=$("fbN");if(!t&&!fbShot){n.textContent="קודם תגיד או תכתוב מה לשפר 🙂";return}
-  const text="בקשה לשיפור באפליקציית הרוסית:\n"+(t||"(ראה צילום מסך)")+"\n\n— איפה הייתי: "+[ctx.st&&"תחנה: "+ctx.st,ctx.word&&"מילה: "+ctx.word+(ctx.he?" ("+ctx.he+")":""),ctx.card&&"כרטיס: "+ctx.card,ctx.pos&&"מיקום: "+ctx.pos,ctx.ver].filter(Boolean).join(" · ");
+  const text="בקשה לשיפור באפליקציית הרוסית:\n"+(t||"(ראה צילום מסך)")+"\n\n— איפה הייתי: "+[ctx.st&&"תחנה: "+ctx.st,ctx.word&&"מילה: "+ctx.word+(ctx.he?" ("+ctx.he+")":""),ctx.card&&"כרטיס: "+ctx.card,ctx.pos&&"מיקום: "+ctx.pos,ctx.ver].filter(Boolean).join(" · ")+(MLOG.length?"\n🔧 "+MLOG.slice(-18).join(" "):"");
   try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{})}catch(x){}
   if(!fbShot&&fbShotP)await Promise.race([fbShotP,new Promise(r=>setTimeout(r,1500))]);
   let img=fbShot;try{img=await Promise.race([fbCompose(fbShot,text),new Promise(r=>setTimeout(()=>r(fbShot),2500))])||fbShot}catch(x){}
